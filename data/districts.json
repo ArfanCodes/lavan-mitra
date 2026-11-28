@@ -1,0 +1,330 @@
+{
+ "_notes": {
+  "salinity": "ECe in dS/m (saturated soil extract), typical dry-season topsoil value and spread. Low confidence until replaced by a soil test.",
+  "isric_checked": "ISRIC 2016 global salinity map was sampled but not used: its class codes are undocumented and it marks the Sundarbans as non-saline, contradicting field data."
+ },
+ "districts": [
+  {
+   "id": "krishna",
+   "name": "Krishna (Machilipatnam)",
+   "local_name": "కృష్ణా (మచిలీపట్నం)",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 16.17,
+   "lon": 81.13,
+   "cause": "Sea water in shallow groundwater and seepage from brackish shrimp ponds",
+   "salinity": {
+    "ece": 6.0,
+    "sd": 3.0,
+    "confidence": "low",
+    "source_label": "estimate from regional studies",
+    "sources": [
+     "cgwb_krishna"
+    ],
+    "note": "No published district ECe survey found. CGWB reports saline shallow aquifers along the coast. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "Krishna delta canal system; shallow groundwater near the coast is saline (CGWB).",
+    "sources": [
+     "cgwb_krishna"
+    ]
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1126.0,
+    "rain_kharif_mm": 915.0,
+    "rain_rabi_mm": 131.0,
+    "temp_mean_c": 28.0,
+    "temp_max_hot_month_c": 40.5,
+    "temp_min_cold_month_c": 19.9,
+    "humidity_pct": 76.0,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 915,
+     "mean_max_temp_c": 34.8
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 131,
+     "mean_max_temp_c": 31.3
+    }
+   }
+  },
+  {
+   "id": "wgodavari",
+   "name": "West Godavari (Bhimavaram)",
+   "local_name": "పశ్చిమ గోదావరి (భీమవరం)",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 16.54,
+   "lon": 81.52,
+   "cause": "Expansion of brackish aquaculture and tidal creeks",
+   "salinity": {
+    "ece": 5.0,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "estimate from regional studies",
+    "sources": [],
+    "note": "No published district ECe survey found. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "Godavari delta canal system.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1119.0,
+    "rain_kharif_mm": 922.0,
+    "rain_rabi_mm": 124.0,
+    "temp_mean_c": 27.9,
+    "temp_max_hot_month_c": 46.0,
+    "temp_min_cold_month_c": 14.5,
+    "humidity_pct": 73.0,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 922,
+     "mean_max_temp_c": 38.0
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 124,
+     "mean_max_temp_c": 36.7
+    }
+   }
+  },
+  {
+   "id": "ramnad",
+   "name": "Ramanathapuram",
+   "local_name": "ராமநாதபுரம்",
+   "state": "Tamil Nadu",
+   "state_code": "TN",
+   "language": "ta",
+   "lat": 9.37,
+   "lon": 78.83,
+   "cause": "Sea water intrusion and low rainfall; saline pockets in Kadaladi, Mandapam and Thiruppullani blocks",
+   "salinity": {
+    "ece": 6.0,
+    "sd": 3.5,
+    "confidence": "low",
+    "source_label": "estimate from regional studies",
+    "sources": [
+     "ramnad_soil"
+    ],
+    "note": "Block averages can be low (0.74 dS/m mean in Ramanathapuram block) while coastal blocks are strongly saline, so the spread is wide."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "Mostly rainfed with tank irrigation.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 969.0,
+    "rain_kharif_mm": 448.0,
+    "rain_rabi_mm": 378.0,
+    "temp_mean_c": 28.2,
+    "temp_max_hot_month_c": 39.5,
+    "temp_min_cold_month_c": 18.7,
+    "humidity_pct": 73.0,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "AUG",
+      "SEP",
+      "OCT",
+      "NOV",
+      "DEC"
+     ],
+     "rain_mm": 681,
+     "mean_max_temp_c": 35.9
+    },
+    "rabi": {
+     "months": [
+      "JAN",
+      "FEB",
+      "MAR",
+      "APR"
+     ],
+     "rain_mm": 115,
+     "mean_max_temp_c": 36.6
+    }
+   },
+   "seasons_note": "Tamil Nadu's main rains come with the northeast monsoon (October to December), so the main season is August to December."
+  },
+  {
+   "id": "s24pgs",
+   "name": "South 24 Parganas (Sundarbans)",
+   "local_name": "দক্ষিণ ২৪ পরগনা (সুন্দরবন)",
+   "state": "West Bengal",
+   "state_code": "WB",
+   "language": "bn",
+   "lat": 22.16,
+   "lon": 88.8,
+   "cause": "Cyclone storm surges and tidal flooding with sea water",
+   "salinity": {
+    "ece": 6.0,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "Gosaba field samples, converted from 1:2 extract",
+    "sources": [
+     "gosaba_soil"
+    ],
+    "note": "Dry-season EC(1:2) mostly below 4 dS/m, up to 5.8 dS/m; converted to ECe with a factor of about 2.2. Salinity is highest in the dry season."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "Monsoon rain and farm ponds; river water is saline in the dry season.",
+    "sources": []
+   },
+   "seed_gaps": [
+    "csr_rice"
+   ],
+   "seed_gap_source": "sundarbans_seed",
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1832.0,
+    "rain_kharif_mm": 1508.0,
+    "rain_rabi_mm": 114.0,
+    "temp_mean_c": 26.2,
+    "temp_max_hot_month_c": 42.7,
+    "temp_min_cold_month_c": 7.6,
+    "humidity_pct": 75.0,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1508,
+     "mean_max_temp_c": 33.7
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 114,
+     "mean_max_temp_c": 33.5
+    }
+   }
+  },
+  {
+   "id": "kachchh",
+   "name": "Kachchh (Kutch)",
+   "local_name": "કચ્છ",
+   "state": "Gujarat",
+   "state_code": "GJ",
+   "language": "gu",
+   "lat": 23.24,
+   "lon": 69.67,
+   "cause": "Arid climate, over-drawn coastal aquifers letting sea water in, sandy saline soils",
+   "salinity": {
+    "ece": 8.0,
+    "sd": 4.0,
+    "confidence": "low",
+    "source_label": "estimate from regional studies",
+    "sources": [
+     "kutch_soil"
+    ],
+    "note": "Soils are predominantly sandy and saline; the Rann itself is far saltier and not farmed."
+   },
+   "water": {
+    "default_source": "borewell",
+    "note": "Borewells; coastal groundwater is often saline.",
+    "sources": [
+     "kutch_soil"
+    ]
+   },
+   "seed_gaps": [],
+   "buyer_adj": {
+    "salicornia": 0.5
+   },
+   "climate": {
+    "rain_annual_mm": 489.0,
+    "rain_kharif_mm": 475.0,
+    "rain_rabi_mm": 11.0,
+    "temp_mean_c": 26.3,
+    "temp_max_hot_month_c": 43.7,
+    "temp_min_cold_month_c": 5.3,
+    "humidity_pct": 60.0,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 475,
+     "mean_max_temp_c": 39.3
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 11,
+     "mean_max_temp_c": 36.5
+    }
+   }
+  }
+ ]
+}

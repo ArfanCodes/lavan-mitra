@@ -1,0 +1,140 @@
+{
+  "_notes": {
+    "salt": "Maas-Hoffman: relative yield % = 100 - slope x (ECe - threshold), ECe in dS/m of the saturated soil extract.",
+    "economics": "yield_q_ha is the state average yield (quintal per hectare). cost_per_q is the A2+FL cost per quintal (paid-out cost plus family labour), state 2024-25 values projected to 2026-27 with the CACP national change. Profit shown is income minus A2+FL cost, so it excludes land rent and interest.",
+    "prices": "price.base is the expected farm price per quintal; price.sd_pct is the year-to-year spread used in the simulation. Replaced by live Agmarknet prices when the data.gov.in API is reachable.",
+    "nutrition": "Per 100 g edible portion from IFCT 2017. edible_fraction converts harvest to food (paddy to milled rice 0.67)."
+  },
+  "states": {"AP": "Andhra Pradesh", "TN": "Tamil Nadu", "WB": "West Bengal", "GJ": "Gujarat"},
+  "crops": [
+    {
+      "id": "rice", "name": "Rice (regular varieties)", "group": "cereal", "seasons": ["kharif", "rabi"],
+      "salt": {"threshold": 3.0, "slope": 12, "rating": "Sensitive", "source": "fao_a1", "confidence": "high"},
+      "water_mm": [450, 700], "water_note": "Crop need only; puddled paddy also needs about 300 mm extra for soil saturation and standing water plus 4 to 8 mm/day percolation (FAO manual 3, section 4.4).", "water_source": "fao_water", "days": [90, 150],
+      "states": {
+        "AP": {"yield_q_ha": 39.3, "cost_per_q": 1308, "yield_source": "dataful_yield", "cost_source": "asg2425"},
+        "TN": {"yield_q_ha": 32.4, "cost_per_q": 1686, "yield_source": "asg2425", "cost_source": "asg2425"},
+        "WB": {"yield_q_ha": 28.7, "cost_per_q": 1962, "yield_source": "rbi_hsis_rice", "cost_source": "asg2425"},
+        "GJ": {"yield_q_ha": 24.9, "cost_per_q": 1447, "yield_source": "asg2425", "cost_source": "asg2425"}
+      },
+      "price": {"base": 2400, "msp": 2441, "sd_pct": 7, "source": "paddy_mandi_ap", "msp_source": "msp_kharif_2627"},
+      "buyer": {"type": "msp", "label": "Government procurement at MSP", "strength": 1.0},
+      "seed": {"label": "Any seed shop or state seed corporation", "available": true, "rate_kg_ha": 50},
+      "nutrition": {"protein_g": 7.94, "iron_mg": 0.65, "zinc_mg": 1.21, "energy_kj": 1491, "edible_fraction": 0.67, "ifct": "A015", "source": "ifct2017"}
+    },
+    {
+      "id": "csr_rice", "name": "Salt-tolerant rice (CSR 23 / CSR 27)", "group": "cereal", "seasons": ["kharif", "rabi"],
+      "salt": {"threshold": 6.0, "slope": 9.6, "rating": "Tolerant (variety)", "source": "cssri_var", "confidence": "medium",
+               "note": "Derived from ICAR-CSSRI: tolerates salinity up to 10 dS/m, yielding 4.0 t/ha on salt-affected soil against 6.5 t/ha on normal soil. Threshold and slope are fitted to those two points."},
+      "water_mm": [450, 700], "water_note": "Same as paddy.", "water_source": "fao_water", "days": [125, 130],
+      "states": {
+        "AP": {"yield_q_ha": 39.3, "cost_per_q": 1308, "yield_source": "dataful_yield", "cost_source": "asg2425"},
+        "TN": {"yield_q_ha": 32.4, "cost_per_q": 1686, "yield_source": "asg2425", "cost_source": "asg2425"},
+        "WB": {"yield_q_ha": 28.7, "cost_per_q": 1962, "yield_source": "rbi_hsis_rice", "cost_source": "asg2425"},
+        "GJ": {"yield_q_ha": 24.9, "cost_per_q": 1447, "yield_source": "asg2425", "cost_source": "asg2425"}
+      },
+      "price": {"base": 2400, "msp": 2441, "sd_pct": 7, "source": "paddy_mandi_ap", "msp_source": "msp_kharif_2627"},
+      "buyer": {"type": "msp", "label": "Government procurement at MSP", "strength": 1.0},
+      "seed": {"label": "KVK, ICAR-CSSRI and state seed farms (limited stock)", "available": true, "limited": true, "rate_kg_ha": 50},
+      "nutrition": {"protein_g": 7.94, "iron_mg": 0.65, "zinc_mg": 1.21, "energy_kj": 1491, "edible_fraction": 0.67, "ifct": "A015", "source": "ifct2017"}
+    },
+    {
+      "id": "wheat", "name": "Wheat", "group": "cereal", "seasons": ["rabi"],
+      "salt": {"threshold": 6.0, "slope": 7.1, "rating": "Moderately tolerant", "source": "fao_a1", "confidence": "high"},
+      "water_mm": [450, 650], "water_source": "fao_water", "days": [120, 150],
+      "states": {
+        "WB": {"yield_q_ha": 31.3, "cost_per_q": 1732, "yield_source": "asg2425", "cost_source": "asg2425"},
+        "GJ": {"yield_q_ha": 30.3, "cost_per_q": 1461, "yield_source": "asg2425", "cost_source": "asg2425"}
+      },
+      "national": {"yield_q_ha": 35.6, "cost_per_q": 1239, "yield_source": "asg2425", "cost_source": "msp_rabi_2627"},
+      "price": {"base": 2585, "msp": 2585, "sd_pct": 6, "source": "msp_rabi_2627", "msp_source": "msp_rabi_2627"},
+      "buyer": {"type": "msp", "label": "Government procurement at MSP", "strength": 0.8},
+      "seed": {"label": "Seed shops and KVK (salt-tolerant KRL varieties from ICAR-CSSRI)", "available": true, "rate_kg_ha": 100},
+      "nutrition": {"protein_g": 10.59, "iron_mg": 3.97, "zinc_mg": 2.85, "energy_kj": 1347, "edible_fraction": 1.0, "ifct": "A020", "source": "ifct2017"}
+    },
+    {
+      "id": "barley", "name": "Barley", "group": "cereal", "seasons": ["rabi"],
+      "salt": {"threshold": 8.0, "slope": 5.0, "rating": "Tolerant", "source": "fao_a1", "confidence": "high", "note": "Less tolerant at seedling stage; keep ECe below 4 to 5 dS/m at sowing."},
+      "water_mm": [450, 650], "water_source": "fao_water", "days": [120, 150],
+      "states": {},
+      "national": {"yield_q_ha": 28.0, "cost_per_q": 1361, "yield_source": "assumption", "cost_source": "msp_rabi_2627"},
+      "price": {"base": 2100, "msp": 2150, "sd_pct": 12, "source": "msp_rabi_2627", "msp_source": "msp_rabi_2627"},
+      "buyer": {"type": "open", "label": "Open market and maltsters, few buyers on the coast", "strength": 0.45},
+      "seed": {"label": "State seed corporation", "available": true, "rate_kg_ha": 100},
+      "nutrition": {"protein_g": 10.94, "iron_mg": 1.56, "zinc_mg": 1.50, "energy_kj": 1321, "edible_fraction": 0.9, "ifct": "A004", "source": "ifct2017"}
+    },
+    {
+      "id": "jowar", "name": "Jowar (sorghum)", "group": "millet", "seasons": ["kharif", "rabi"],
+      "salt": {"threshold": 6.8, "slope": 16, "rating": "Moderately tolerant", "source": "fao_a1", "confidence": "high"},
+      "water_mm": [450, 650], "water_source": "fao_water", "days": [120, 130],
+      "states": {
+        "AP": {"yield_q_ha": 36.1, "cost_per_q": 1795, "yield_source": "dataful_yield", "cost_source": "asg2425"},
+        "TN": {"yield_q_ha": 15.0, "cost_per_q": 2774, "yield_source": "assumption", "cost_source": "asg2425"},
+        "GJ": {"yield_q_ha": 15.3, "cost_per_q": 2682, "yield_source": "asg2425", "cost_source": "msp_kharif_2627"}
+      },
+      "national": {"yield_q_ha": 12.0, "cost_per_q": 2682, "yield_source": "assumption", "cost_source": "msp_kharif_2627"},
+      "price": {"base": 3200, "msp": 4023, "sd_pct": 15, "source": "assumption", "msp_source": "msp_kharif_2627", "note": "Open-market jowar usually trades below MSP because procurement is limited."},
+      "buyer": {"type": "msp_limited", "label": "MSP procurement (limited) and local traders", "strength": 0.6},
+      "seed": {"label": "Seed shops and KVK", "available": true, "rate_kg_ha": 12},
+      "nutrition": {"protein_g": 9.97, "iron_mg": 3.95, "zinc_mg": 1.96, "energy_kj": 1398, "edible_fraction": 1.0, "ifct": "A005", "source": "ifct2017"}
+    },
+    {
+      "id": "mustard", "name": "Mustard (salt-tolerant CS varieties)", "group": "oilseed", "seasons": ["rabi"],
+      "salt": {"threshold": 6.7, "slope": 14, "rating": "Moderately tolerant", "source": "cs58", "confidence": "medium",
+               "note": "Threshold from ICAR-CSSRI CS 58 (6.7 dS/m); slope from the FAO rapeseed row (14% per dS/m)."},
+      "water_mm": [300, 450], "water_source": "assumption", "days": [110, 140],
+      "states": {
+        "WB": {"yield_q_ha": 12.4, "cost_per_q": 3210, "yield_source": "asg2425", "cost_source": "msp_rabi_2627"},
+        "GJ": {"yield_q_ha": 19.0, "cost_per_q": 3210, "yield_source": "asg2425", "cost_source": "msp_rabi_2627"}
+      },
+      "national": {"yield_q_ha": 14.4, "cost_per_q": 3210, "yield_source": "asg2425", "cost_source": "msp_rabi_2627"},
+      "price": {"base": 6000, "msp": 6200, "sd_pct": 10, "source": "msp_rabi_2627", "msp_source": "msp_rabi_2627"},
+      "buyer": {"type": "msp", "label": "Oil mills and NAFED procurement at MSP", "strength": 0.8},
+      "seed": {"label": "Seed shops; CS varieties from ICAR-CSSRI", "available": true, "rate_kg_ha": 5},
+      "nutrition": {"protein_g": 0, "iron_mg": 0, "zinc_mg": 0, "energy_kj": 3700, "edible_fraction": 0.33, "ifct": "H013", "source": "ifct2017",
+                    "note": "Eaten as cooking oil (about 33% oil recovery); the cake feeds cattle, so protein and minerals are not counted for people."}
+    },
+    {
+      "id": "cotton", "name": "Cotton", "group": "fibre", "seasons": ["kharif"],
+      "salt": {"threshold": 7.7, "slope": 5.2, "rating": "Tolerant", "source": "fao_a1", "confidence": "high"},
+      "water_mm": [700, 1300], "water_source": "fao_water", "days": [180, 195],
+      "states": {
+        "AP": {"yield_q_ha": 14.0, "cost_per_q": 5291, "yield_source": "asg2425", "cost_source": "asg2425"},
+        "GJ": {"yield_q_ha": 15.1, "cost_per_q": 5012, "yield_source": "asg2425", "cost_source": "asg2425"},
+        "TN": {"yield_q_ha": 12.9, "cost_per_q": 6884, "yield_source": "asg2425", "cost_source": "asg2425"}
+      },
+      "national": {"yield_q_ha": 12.9, "cost_per_q": 5511, "yield_source": "asg2425", "cost_source": "msp_kharif_2627"},
+      "yield_note": "Seed cotton (kapas) per ha, converted from lint yield (lint is about 34% of kapas).",
+      "price": {"base": 8000, "msp": 8267, "sd_pct": 10, "source": "msp_kharif_2627", "msp_source": "msp_kharif_2627"},
+      "buyer": {"type": "msp", "label": "Cotton Corporation of India and ginning mills", "strength": 0.9},
+      "seed": {"label": "Licensed seed dealers (Bt hybrids)", "available": true, "rate_kg_ha": 2.5},
+      "nutrition": {"protein_g": 0, "iron_mg": 0, "zinc_mg": 0, "energy_kj": 0, "edible_fraction": 0, "source": "ifct2017", "note": "Not a food crop."}
+    },
+    {
+      "id": "quinoa", "name": "Quinoa", "group": "pseudo-cereal", "seasons": ["rabi"],
+      "salt": {"threshold": 0, "slope": 1.9, "rating": "Highly tolerant", "source": "quinoa_salt", "confidence": "medium",
+               "note": "Linear fit to the published 50% yield at 25 dS/m and zero yield at 51.5 dS/m."},
+      "water_mm": [300, 500], "water_source": "assumption", "days": [100, 130],
+      "states": {},
+      "national": {"yield_q_ha": 10.0, "cost_per_q": 3000, "yield_source": "quinoa_yield", "cost_source": "assumption"},
+      "price": {"base": 6000, "msp": null, "sd_pct": 30, "crash_prob": 0.15, "crash_factor": 0.6, "source": "quinoa_price",
+                "note": "Prices from 2018 reports; Anantapur growers saw prices fall from 90 to 35 to 40 per kg."},
+      "buyer": {"type": "contract", "label": "Very few buyers; contract or government buyback only", "strength": 0.3},
+      "seed": {"label": "Few suppliers", "available": true, "limited": true, "rate_kg_ha": 8},
+      "nutrition": {"protein_g": 13.11, "iron_mg": 7.51, "zinc_mg": 3.31, "energy_kj": 1374, "edible_fraction": 0.9, "ifct": "A009", "source": "ifct2017", "note": "IFCT value from a single sample."}
+    },
+    {
+      "id": "salicornia", "name": "Salicornia (halophyte)", "group": "halophyte", "seasons": ["kharif", "rabi"],
+      "salt": {"threshold": 30, "slope": 2.0, "rating": "Halophyte (grows with sea water)", "source": "assumption", "confidence": "low",
+               "note": "Not in FAO tables. CSIR-CSMCRI grows it with seawater irrigation on saline land; the threshold here is an assumption."},
+      "water_mm": [600, 1000], "water_note": "Needs frequent irrigation, can use sea water; best near the coast so tides flush salt.", "water_source": "salicornia_csmcri", "days": [150, 180],
+      "states": {},
+      "national": {"yield_q_ha": 410, "cost_per_q": null, "yield_source": "salicornia_csmcri", "cost_source": null},
+      "yield_note": "Fresh biomass.",
+      "price": {"base": null, "msp": null, "sd_pct": 40, "source": null, "note": "No public market price. Sold only through contract buyers."},
+      "buyer": {"type": "contract", "label": "Contract buyers only (few, mainly Gujarat)", "strength": 0.2},
+      "seed": {"label": "Research institutes (CSIR-CSMCRI) only", "available": false, "rate_kg_ha": null},
+      "nutrition": {"protein_g": 2.5, "iron_mg": null, "zinc_mg": null, "energy_kj": null, "edible_fraction": 0.3, "source": "salicornia_nutr", "note": "Fresh shoots, eaten as a vegetable; mineral data not available."}
+    }
+  ]
+}

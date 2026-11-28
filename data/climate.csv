@@ -1,0 +1,6 @@
+district_id,lat,lon,rain_annual_mm,rain_kharif_mm,rain_rabi_mm,temp_mean_c,temp_max_hot_month_c,temp_min_cold_month_c,humidity_pct,source,retrieved
+krishna,16.17,81.13,1126,915,131,28.0,40.5,19.9,76,"NASA POWER climatology (AG community), long-term monthly normals",2026-11-28
+wgodavari,16.54,81.52,1119,922,124,27.9,46.0,14.5,73,"NASA POWER climatology (AG community), long-term monthly normals",2026-11-28
+ramnad,9.37,78.83,969,448,378,28.2,39.5,18.7,73,"NASA POWER climatology (AG community), long-term monthly normals",2026-11-28
+s24pgs,22.16,88.8,1832,1508,114,26.2,42.7,7.6,75,"NASA POWER climatology (AG community), long-term monthly normals",2026-11-28
+kachchh,23.24,69.67,489,475,11,26.3,43.7,5.3,60,"NASA POWER climatology (AG community), long-term monthly normals",2026-11-28
