@@ -20,7 +20,7 @@ with sync_playwright() as p:
     page.goto(U + "/#advice"); page.wait_for_selector(".lang")
     page.click("button.lang[lang=te]"); page.wait_for_selector("#f-district")
     page.select_option("#f-state", "AP"); page.select_option("#f-district", "krishna"); page.select_option("#f-season", "kharif")
-    page.click(".cropb[data-id=rice]"); page.click(".rowacts .btn-p")
+    page.click(".cropb[data-id=rice]"); page.click(".salt-opts .cropb[data-id=yes]"); page.click(".rowacts .btn-p")
     page.wait_for_selector(".kv"); page.click(".rowacts .btn-p")
     page.wait_for_selector(".best .crop", timeout=20000)
     print("FARMER te:", text(page))
@@ -28,7 +28,7 @@ with sync_playwright() as p:
     print("WHY te:", " ".join(page.inner_text(".why").split())[:200])
     # English, Sundarbans, rabi
     page.goto(U + "/#advice"); page.reload(); page.wait_for_selector(".lang"); page.click("button.lang[lang=en]")
-    page.select_option("#f-state", "WB"); page.select_option("#f-district", "s24pgs"); page.select_option("#f-season", "rabi"); page.click(".cropb[data-id=rice]"); page.click(".rowacts .btn-p"); page.click(".rowacts .btn-p")
+    page.select_option("#f-state", "WB"); page.select_option("#f-district", "s24pgs"); page.select_option("#f-season", "rabi"); page.click(".cropb[data-id=rice]"); page.click(".salt-opts .cropb[data-id=unsure]"); page.click(".rowacts .btn-p"); page.click(".rowacts .btn-p")
     page.wait_for_selector(".best .crop", timeout=20000); print("FARMER en s24 rabi:", text(page))
     for role, start in [("officer.krishna", "inbox"), ("planner", "planner"), ("nutrition", "nutrition"), ("admin", "admin")]:
         c2 = b.new_context(viewport={"width": 1280, "height": 900}); pg = c2.new_page()

@@ -39,6 +39,7 @@ class LandRequest(BaseModel):
     season: Season = "kharif"
     soil_ec: Optional[float] = Field(None, ge=0, le=80)
     soil_test_type: Literal["ece", "ec12"] = "ece"
+    salt_signs: Optional[Literal["yes", "no", "unsure"]] = None
     water_source: Optional[Literal["canal", "borewell", "rainfed"]] = None
     water_ec: Optional[float] = Field(None, ge=0, le=60)
 

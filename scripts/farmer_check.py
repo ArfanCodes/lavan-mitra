@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
-U = "https://saltsense-advisory.azurewebsites.net"; errs = []
+import sys
+U = sys.argv[1] if len(sys.argv) > 1 else "https://saltsense-advisory.azurewebsites.net"; errs = []
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)
     ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": 17.70, "longitude": 83.25}, permissions=["geolocation"])
@@ -8,7 +9,7 @@ with sync_playwright() as p:
     pg.goto(U + "/#advice", wait_until="networkidle"); pg.reload(wait_until="networkidle"); pg.click("button.lang[lang=en]")
     pg.click("text=Use my location"); pg.wait_for_timeout(2500)
     print("location ->", pg.input_value("#f-state"), pg.input_value("#f-district"))
-    pg.fill("#f-soil", "3.5"); pg.dispatch_event("#f-soil", "change"); pg.click("button.cropb >> text=Cotton")
+    pg.click("button.cropb >> text=Cotton"); pg.click(".salt-opts .cropb[data-id=card]"); pg.fill("#f-soil", "3.5")
     pg.click(".card .rowacts .btn-p"); pg.wait_for_selector(".kv")
     print("confirm:", " ".join(pg.inner_text(".kv").split()))
     pg.click(".rowacts .btn-p >> nth=0"); pg.wait_for_selector(".best .crop", timeout=20000)

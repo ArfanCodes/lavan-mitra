@@ -57,7 +57,7 @@
   const LANG_NAMES = { te: "తెలుగు", ta: "தமிழ்", bn: "বাংলা", gu: "ગુજરાતી", hi: "हिन्दी", en: "English" };
   const S = {
     lang: "en", meta: null, user: null, csrf: null,
-    f: { step: 1, district: null, crop: null, season: null, heard: null, advice: null, showMore: false, audioCache: {} },
+    f: { step: 1, district: null, crop: null, season: null, salt: null, heard: null, advice: null, showMore: false, audioCache: {} },
   };
   try { const l = localStorage.getItem("ss_lang"); if (l && LANG_NAMES[l]) S.lang = l; } catch (e) { /* storage blocked */ }
   function t(key, vars) {
@@ -208,7 +208,15 @@
       return hit;
     };
     const SEASON_WORDS = { kharif: ["kharif", "monsoon", "ఖరీఫ్", "వానాకాలం", "கரீப்", "খরিফ", "ખરીફ", "खरीफ"], rabi: ["rabi", "winter", "రబీ", "யாசங்கம்", "ரபி", "রবি", "રવિ", "रबी"] };
-    return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS), season: find(SEASON_WORDS) };
+    return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS), season: find(SEASON_WORDS), salt: saltSigns(low) };
+  }
+  // "No salt" phrases are checked before salt words, since they contain them.
+  const SALT_NO = ["no salt", "not salty", "no white", "without salt", "ఉప్పు లేదు", "చౌడు లేదు", "உப்பு இல்லை", "লবণ নেই", "নোনা নয়", "મીઠું નથી", "ખારાશ નથી", "नमक नहीं", "खारा नहीं", "खारापन नहीं"];
+  const SALT_YES = ["salt", "saline", "white crust", "white layer", "ఉప్పు", "చౌడు", "உப்பு", "লবণ", "নোনা", "મીઠું", "ખારી", "ખારું", "ખારાશ", "नमक", "खारा", "खारी", "लवण"];
+  function saltSigns(low) {
+    if (SALT_NO.some((w) => low.includes(w.toLowerCase()))) return "no";
+    if (SALT_YES.some((w) => low.includes(w.toLowerCase()))) return "yes";
+    return null;
   }
 
   // ------------------------------------------------------------------ chrome: menu, who, ticker
@@ -383,12 +391,14 @@
             if (m.crop) { f.crop = m.crop; chips.append(h("span", { class: "chip", text: t("grows_now") + " " + cropName(m.crop) })); }
             const sayBtn = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
             if (m.season) f.season = m.season;
+            if (m.salt) f.salt = m.salt;
             f.advice = null;
             syncManual();
             const filled = [];
             if (m.district) { const dd = districtById(m.district); filled.push(t("state") + ": " + dd.state, t("district") + ": " + dName(dd)); flash(stSel); flash(dSel); }
             if (m.crop) { filled.push(t("grows_now") + " " + cropName(m.crop)); flash(cropsBox); }
             if (m.season) { filled.push(t("season") + ": " + t(m.season)); flash(sSel); }
+            if (m.salt) { filled.push(t("salt_q_short") + ": " + t("salt_" + m.salt)); flash(saltBox); }
             const fillMsg = filled.length ? t("filled_in") + " " + filled.join(". ") + ". " + t("check_and_next") : t("say_again");
             heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
               h("p", { class: filled.length ? "ok-line" : "err", text: fillMsg }),
@@ -434,7 +444,17 @@
       }, () => { locNote.textContent = t("location_off"); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
     });
     const soil = h("input", { id: "f-soil", type: "number", min: "0", max: "40", step: "0.1", inputmode: "decimal", value: f.soil_ec ?? "", placeholder: "0.0" });
-    soil.addEventListener("change", () => { f.soil_ec = soil.value === "" ? null : Number(soil.value); f.advice = null; });
+    soil.addEventListener("input", () => { f.soil_ec = soil.value === "" ? null : Number(soil.value); f.advice = null; });
+    const soilWrap = h("div", { class: "span2", hidden: f.salt !== "card" }, h("label", { for: "f-soil", text: t("soil_card_value") }), soil);
+    const SALT_OPTS = ["card", "yes", "no", "unsure"];
+    const saltBox = h("div", { class: "crops salt-opts", role: "group", "aria-labelledby": "salt-q" });
+    const saltBtns = SALT_OPTS.map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.salt === id), onclick: () => {
+      f.salt = id; f.advice = null; syncSalt();
+      if (id === "card") setTimeout(() => soil.focus(), 30);
+    } }, t("salt_" + id)));
+    saltBtns.forEach((b, i) => (b.dataset.id = SALT_OPTS[i]));
+    saltBox.append(...saltBtns);
+    function syncSalt() { saltBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.salt))); soilWrap.hidden = f.salt !== "card"; }
     const sSel = h("select", { id: "f-season" }, h("option", { value: "" }, t("choose_season")), h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
     sSel.value = f.season || ""; sSel.addEventListener("change", () => { f.season = sSel.value || null; f.advice = null; });
     const cropsBox = h("div", { class: "crops", role: "group", "aria-label": t("grows_now") });
@@ -442,7 +462,7 @@
     const cropBtns = NOW.map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.crop === id), onclick: () => { f.crop = id; f.advice = null; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id))); } }, cropName(id)));
     cropBtns.forEach((b, i) => (b.dataset.id = NOW[i]));
     cropsBox.append(...cropBtns);
-    function syncManual() { if (f.district) stSel.value = districtById(f.district).state_code; fillDistricts(); sSel.value = f.season || ""; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); }
+    function syncManual() { if (f.district) stSel.value = districtById(f.district).state_code; fillDistricts(); sSel.value = f.season || ""; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); syncSalt(); }
 
     const formErr = h("div", { class: "err", role: "alert" });
     function flash(el) { el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); }
@@ -452,8 +472,9 @@
         h("div", null, h("label", { for: "f-state", text: t("state") }), stSel),
         h("div", null, h("label", { for: "f-district", text: t("district") }), dSel),
         h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
-        h("div", null, h("label", { for: "f-soil", text: t("soil_test_optional") }), soil),
-        h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox)),
+        h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox),
+        h("div", { class: "span2" }, h("label", { id: "salt-q", text: t("salt_q") }), saltBox),
+        soilWrap),
         formErr,
         h("div", { class: "rowacts" },
           h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
@@ -462,6 +483,8 @@
             if (!f.district) { formErr.textContent = t("need_district"); (stSel.value ? dSel : stSel).focus(); return; }
             if (!f.season) { formErr.textContent = t("need_season"); sSel.focus(); return; }
             if (!f.crop) { formErr.textContent = t("need_crop"); cropBtns[0].focus(); return; }
+            if (!f.salt) { formErr.textContent = t("need_salt"); saltBtns[0].focus(); return; }
+            if (f.salt === "card" && f.soil_ec == null) { formErr.textContent = t("need_soil"); soil.focus(); return; }
             f.step = 3; route();
           } }, t("next"))))));
   }
@@ -479,16 +502,19 @@
       h("div", { class: "meter-ticks" }, [2, 4, 8, 16].map((x) => h("span", { style: "left:" + (x / SCALE_MAX * 100) + "%", text: String(x) }))));
   }
 
+  const useCard = (f) => f.salt === "card" && f.soil_ec != null;
+  const basisText = (b) => t(b === "test" ? "soil_from_test" : b === "yes" ? "basis_yes" : b === "unsure" ? "basis_unsure" : b === "no" ? "basis_no" : "district_estimate");
+  const formBasis = (f) => (useCard(f) ? "test" : f.salt || "district");
   function adviceStep3(v) {
     const f = S.f; const d = districtById(f.district);
-    const ece = f.soil_ec != null ? f.soil_ec * 2.2 : d.salinity.ece;
+    const ece = useCard(f) ? f.soil_ec * 2.2 : f.salt === "no" ? 1.0 : d.salinity.ece;
     const level = t("sal_c" + saltClass(ece));
     v.append(h("div", { class: "card" }, h("h2", { text: t("is_this_right") }),
       h("dl", { class: "kv", style: "font-size:18px" },
         h("dt", { text: t("land") }), h("dd", { text: dName(d) + " · " + d.state }),
         h("dt", { text: t("grows_now") }), h("dd", { text: cropName(f.crop) }),
         h("dt", { text: t("season") }), h("dd", { text: t(f.season) }),
-        h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + (f.soil_ec != null ? t("soil_from_test") : t("district_estimate")) })),
+        h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + basisText(formBasis(f)) })),
       h("div", { class: "rowacts" },
         h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 4; f.showMore = false; f.advice = null; route(); } }, t("yes_show")),
         h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 2; route(); } }, t("change")))));
@@ -501,11 +527,15 @@
     v.append(h("div", { class: "card stack", style: "margin-top:14px" }, h("div", null, satBtn), satEl));
   }
 
+  const saltOk = (sal, cur) => sal.ece <= cur.salt_limit;
   function adviceSentence(best, cur, sal) {
     const p = best.profit_acre;
     let sentence = `Salt in your soil is about ${sal.ece.toFixed(1)} dS/m. That is ${window.I18N.en["sal_c" + saltClass(sal.ece)].toLowerCase()}. `;
-    sentence += cur.yield_kept_pct >= 100 ? `${cropEn(cur.id)} can take this much salt. ` : `${cropEn(cur.id)} keeps only about ${cur.yield_kept_pct} percent of its normal harvest at this salt. `;
-    sentence += `The best crop for your land is ${cropEn(best.id)}.`;
+    if (saltOk(sal, cur)) sentence += `Salt is not a problem for your ${cropEn(cur.id).toLowerCase()} on this land. If you want to try another crop, ${cropEn(best.id)} is a good choice.`;
+    else {
+      sentence += cur.yield_kept_pct >= 100 ? `${cropEn(cur.id)} can take this much salt. ` : `${cropEn(cur.id)} keeps only about ${cur.yield_kept_pct} percent of its normal harvest at this salt. `;
+      sentence += `The best crop for your land is ${cropEn(best.id)}.`;
+    }
     if (p.p50 !== null) sentence += ` You can expect about ${Math.round(p.p10 / 1000)} to ${Math.round(p.p90 / 1000)} thousand rupees profit per acre. This is a ${best.label.toLowerCase()} choice.`;
     if (p.better_than_now !== null) sentence += ` It does better than your ${cropEn(cur.id).toLowerCase()} in ${p.better_than_now} out of 10 seasons.`;
     sentence += ` Seed: ${best.seed.label}.`;
@@ -516,7 +546,7 @@
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
-    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(f.soil_ec != null ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : {}) } });
+    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}) } });
     const res = f.advice; holder.remove();
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
     const best = list[0]; const cur = res.crops.find((c) => c.is_current);
@@ -532,7 +562,7 @@
     const seedDd = h("dd", { text: best.seed.label }), buyerDd = h("dd", { text: best.buyer.label });
     translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
-    const sal = res.salinity, cls = saltClass(sal.ece), fromTest = sal.source === "soil test";
+    const sal = res.salinity, cls = saltClass(sal.ece), fromTest = sal.source === "soil test", ok = saltOk(sal, cur);
     const causeDd = h("dd", { text: res.district.cause || "" });
     if (res.district.cause) translateList([res.district.cause]).then((tr) => { causeDd.textContent = tr[0]; });
     const confCap = sal.confidence.charAt(0).toUpperCase() + sal.confidence.slice(1);
@@ -541,12 +571,13 @@
       h("div", { class: "salt-top" }, h("span", { class: "salt-num num", text: sal.ece.toFixed(1) }), h("span", { class: "salt-unit", text: "dS/m" }),
         h("span", { class: "salt-cls c" + cls, text: t("sal_c" + cls) })),
       saltMeter(sal.ece),
+      ok ? h("p", { class: "salt-ok", text: t("salt_no_problem") }) : null,
       h("dl", { class: "kv" },
         h("dt", { text: t("crop_at_salt") }), h("dd", { class: "salt-hit" + (cur.yield_kept_pct < 70 ? " bad" : "") }, h("b", { text: cropName(cur.id) + ": " }), h("span", { class: "num", text: cur.yield_kept_pct + "% " }), t("of_normal_harvest")),
-        h("dt", { text: t("based_on") }), h("dd", { text: fromTest ? t("soil_from_test") : t("district_estimate") }),
+        h("dt", { text: t("based_on") }), h("dd", { text: basisText(sal.basis) }),
         h("dt", { text: t("how_sure") }), h("dd", null, h("span", { class: "conf " + confCap, text: confCap })),
-        res.district.cause ? [h("dt", { text: t("why_salty") }), causeDd] : []),
-      fromTest ? null : h("div", null, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.step = 2; route(); setTimeout(() => { const el = $("#f-soil"); if (el) el.focus(); }, 50); } }, t("add_soil_test")))));
+        res.district.cause && sal.basis !== "no" ? [h("dt", { text: t("why_salty") }), causeDd] : []),
+      fromTest ? null : h("div", null, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.step = 2; f.salt = "card"; f.advice = null; route(); setTimeout(() => { const el = $("#f-soil"); if (el) el.focus(); }, 50); } }, t("add_soil_test")))));
 
     const vsSalt = res.crops.filter((c) => c.in_season || c.is_current).sort((a, b) => b.yield_kept_pct - a.yield_kept_pct || b.salt_half - a.salt_half);
     v.append(h("section", { class: "card", style: "margin-top:14px", "aria-labelledby": "vs-h" },
@@ -559,7 +590,7 @@
 
     if (best.label === "RISKY" || (p.p50 !== null && p.p50 < 0)) v.append(h("div", { class: "disc", style: "margin-bottom:12px", role: "alert", text: t("all_risky") }));
     v.append(h("div", { class: "best", style: "margin-top:14px" },
-      h("div", { class: "top", text: t("best_crop") + " · " + dName(d) }),
+      h("div", { class: "top", text: (ok ? t("other_choice") : t("best_crop")) + " · " + dName(d) }),
       h("div", { class: "body" },
         h("div", { class: "crop", text: cropName(best.id) }),
         p.p50 !== null ? h("div", { class: "money num", text: inr(p.p10) + " " + t("to") + " " + inr(p.p90) }) : null,

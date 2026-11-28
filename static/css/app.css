@@ -251,6 +251,9 @@ footer .fl{display:flex;flex-wrap:wrap;gap:8px 18px}
 @media (prefers-reduced-motion:reduce){.mic.live{animation:none}}
 .crops{grid-template-columns:repeat(3,1fr)}
 @media (min-width:720px){.form.two .span2{grid-column:1/-1}.crops{grid-template-columns:repeat(5,1fr)}}
+.crops.salt-opts{grid-template-columns:repeat(2,1fr)}
+@media (min-width:720px){.crops.salt-opts{grid-template-columns:repeat(4,1fr)}}
+.salt-ok{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:var(--green-l);color:var(--green-d);font-weight:700;font-size:17px}
 
 /* ===== v12: header with inline navigation, user chip, landing page, land box ===== */
 .tri{height:3px}

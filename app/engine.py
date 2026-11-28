@@ -28,6 +28,9 @@ ECE_PER_ECW = 1.5
 # Soil Health Card EC is measured in a 1:2 soil:water extract. ECe is typically about 2 to 3 times higher;
 # we use 2.2 and lower the confidence when this conversion is applied.
 ECE_PER_EC12 = 2.2
+# When the farmer sees no salt signs (no white crust, no patchy crop, no salty water) we take the land as not salty:
+# about 1 dS/m, inside the FAO/USDA "not salty" class (under 2). Stated assumption, shown with low confidence.
+NO_SIGNS_ECE, NO_SIGNS_SD = 1.0, 0.5
 
 LABELS = ("SAFE", "OKAY", "RISKY", "NO_DATA")
 PRESET_WEIGHTS = {
@@ -59,6 +62,7 @@ class LandInput:
     season: str = "kharif"                 # kharif or rabi
     soil_ec: Optional[float] = None         # officer soil test value
     soil_test_type: str = "ece"             # "ece" (saturated paste) or "ec12" (Soil Health Card 1:2)
+    salt_signs: Optional[str] = None        # farmer's answer: "yes", "no", "unsure"; None = not asked (officer desk)
     water_source: Optional[str] = None      # canal, borewell, rainfed; None = district default
     water_ec: Optional[float] = None        # irrigation water EC in dS/m
     weights: dict = field(default_factory=lambda: dict(PRESET_WEIGHTS["farmer"]))
@@ -92,9 +96,17 @@ def _salinity(inp: LandInput, district: dict) -> dict:
             conf = "medium"
             notes.append(f"Soil Health Card value converted from 1:2 extract to ECe (x{ECE_PER_EC12}).")
         sd = 0.5 if inp.soil_test_type == "ece" else max(0.8, 0.2 * ece)
+        basis = "test"
+    elif inp.salt_signs == "no":
+        ece, sd = NO_SIGNS_ECE, NO_SIGNS_SD
+        source, conf = "no salt signs seen by the farmer", "low"
+        basis = "no"
+        notes.append("No salt signs reported, so the land is taken as not salty (about 1 dS/m). A soil test confirms it.")
     else:
+        # "yes", "unsure" or not asked: the district value, which describes salt-affected land in the district.
         ece, sd = sal["ece"], sal["sd"]
         source, conf = sal["source_label"], sal["confidence"]
+        basis = inp.salt_signs if inp.salt_signs in ("yes", "unsure") else "district"
     water = inp.water_source or district["water"]["default_source"]
     if inp.water_ec is not None and water in ("borewell", "canal"):
         from_water = ECE_PER_ECW * float(inp.water_ec)
@@ -102,7 +114,7 @@ def _salinity(inp: LandInput, district: dict) -> dict:
             notes.append(f"Irrigation water at {inp.water_ec} dS/m will push soil salinity to about {from_water:.1f} dS/m (FAO 29).")
             ece = from_water
     ece = max(0.0, ece + inp.salt_change)
-    return {"ece": round(ece, 2), "sd": round(sd, 2), "source": source, "confidence": conf, "notes": notes, "water_source": water}
+    return {"ece": round(ece, 2), "sd": round(sd, 2), "source": source, "confidence": conf, "notes": notes, "water_source": water, "basis": basis}
 
 
 def _rel_yield(threshold: float, slope: float, ece: np.ndarray) -> np.ndarray:
@@ -316,7 +328,7 @@ def _confidence(sal, crop, r, data, has_money) -> tuple[str, list]:
     score = {"high": 2, "medium": 1, "low": 0, "none": 0}
     parts = []
     s = score[sal["confidence"]]
-    parts.append(("Soil salinity", sal["confidence"], "from a soil test" if sal["source"] == "soil test" else f"district estimate ({sal['source']})"))
+    parts.append(("Soil salinity", sal["confidence"], "from a soil test" if sal["source"] == "soil test" else sal["source"] if sal.get("basis") == "no" else f"district estimate ({sal['source']})"))
     parts.append(("Salt tolerance", crop["salt"]["confidence"], data["sources"].get(crop["salt"]["source"], {}).get("title", "estimate")))
     yc = _source_conf(r["econ"].get("yield_source"), data)
     parts.append(("Yield", yc, "state statistics" if r["grown_here"] else "national figure, not grown much in this state"))
