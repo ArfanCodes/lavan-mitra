@@ -1043,7 +1043,7 @@
       src.append(h("li", null, h("a", { href: sr.url, target: "_blank", rel: "noopener noreferrer", text: sr.title }), " (" + sr.year + ")"));
     }
     v.append(h("h2", { style: "margin-top:20px", text: "Sources" }), src,
-      h("div", { class: "disc", style: "margin-top:14px", text: "Live mandi prices from data.gov.in are used when that service responds; when it is down, prices fall back to MSP 2026-27 and reported mandi rates." }));
+      h("div", { class: "disc", style: "margin-top:14px", text: "Prices use MSP 2026-27 and reported mandi rates. Live Agmarknet prices from data.gov.in are not connected yet: the data.gov.in API returned server errors (502) throughout the build, so this is the next step." }));
   };
 
   // ------------------------------------------------------------------ boot

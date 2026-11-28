@@ -2,7 +2,7 @@
   "_notes": {
     "salt": "Maas-Hoffman: relative yield % = 100 - slope x (ECe - threshold), ECe in dS/m of the saturated soil extract.",
     "economics": "yield_q_ha is the state average yield (quintal per hectare). cost_per_q is the A2+FL cost per quintal (paid-out cost plus family labour), state 2024-25 values projected to 2026-27 with the CACP national change. Profit shown is income minus A2+FL cost, so it excludes land rent and interest.",
-    "prices": "price.base is the expected farm price per quintal; price.sd_pct is the year-to-year spread used in the simulation. Replaced by live Agmarknet prices when the data.gov.in API is reachable.",
+    "prices": "price.base is the expected farm price per quintal; price.sd_pct is the year-to-year spread used in the simulation. Live Agmarknet prices are not connected yet (the data.gov.in API returned 502 errors during the build).",
     "nutrition": "Per 100 g edible portion from IFCT 2017. edible_fraction converts harvest to food (paddy to milled rice 0.67)."
   },
   "states": {"AP": "Andhra Pradesh", "TN": "Tamil Nadu", "WB": "West Bengal", "GJ": "Gujarat"},
