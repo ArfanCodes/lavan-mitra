@@ -1,1 +1,57 @@
-<!doctype html><title>SaltSense</title><p>Loading</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SaltSense Crop Advisory</title>
+<meta name="description" content="Crop advice for salt-affected land: which crop will grow, pay and feed, and how sure we are.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/static/css/app.css">
+<link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main-content" data-i18n="skip">Skip to main content</a>
+<div class="util">
+  <div class="wrap">
+    <div class="grp"><span data-i18n="screen_reader">Screen reader friendly</span></div>
+    <div class="grp">
+      <span data-i18n="text_size">Text size</span>
+      <button type="button" id="ts-normal" aria-pressed="true">A</button>
+      <button type="button" id="ts-big" aria-pressed="false">A+</button>
+      <label class="sr" for="lang-select" data-i18n="language">Language</label>
+      <select id="lang-select" aria-label="Language"></select>
+    </div>
+  </div>
+</div>
+<div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="#home" aria-label="SaltSense home">
+      <img src="/static/img/icon.svg" width="52" height="52" alt="">
+      <span><span class="n1">SaltSense</span><br><span class="n2" data-i18n="tagline">Crop advice for salt-affected land</span></span>
+    </a>
+    <div class="who" id="who"></div>
+  </div>
+</header>
+<nav class="menu" aria-label="Main"><div class="wrap" id="menu"></div></nav>
+<div class="tick" id="tick" hidden><div class="wrap"><span class="lab" data-i18n="notices">Notices</span><div class="run"><span id="tick-text"></span></div></div></div>
+<main id="main-content" class="wrap">
+  <div class="crumb" id="crumb"></div>
+  <div id="view" tabindex="-1"></div>
+</main>
+<footer>
+  <div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="wrap">
+    <div class="fl" id="footer-links"></div>
+    <div data-i18n="footer_note">Student prototype by Team RogueDevs, MJCET, for DATANYX'26. Not a Government of India website.</div>
+    <div class="note-light">Data: ICAR-CSSRI, FAO, NASA POWER, Agricultural Statistics at a Glance 2024-25, CACP, ICMR-NIN. Voice by Sarvam AI.</div>
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/js/i18n.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

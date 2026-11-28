@@ -1,0 +1,103 @@
+"""Build static/js/i18n.js: farmer-facing screen text in six languages.
+English is the source; other languages are translated once with Sarvam (sarvam-translate:v1) and cached,
+so pages load instantly. Run: python scripts/build_i18n.py"""
+import json
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parent.parent
+env = dict(l.strip().split("=", 1) for l in (ROOT / ".env").read_text().splitlines() if "=" in l and not l.startswith("#"))
+KEY = env["SARVAM_API_KEY"]
+LANGS = {"te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "gu": "gu-IN", "hi": "hi-IN"}
+CACHE = ROOT / "data" / "i18n_cache.json"
+
+EN = {
+    "skip": "Skip to main content", "screen_reader": "Screen reader friendly", "text_size": "Text size", "language": "Language",
+    "tagline": "Crop advice for salt-affected land", "notices": "Notices",
+    "nav_home": "Home", "nav_advice": "Crop advice", "nav_ask": "Ask an officer", "nav_notices": "District notices",
+    "nav_status": "Check reply", "nav_report": "Report harvest", "nav_login": "Officer login", "nav_method": "Data and method",
+    "home_title": "Which crop will grow well, earn money and give good food on your salty land?",
+    "btn_advice": "Get crop advice", "btn_ask": "Ask an officer", "btn_notices": "District notices",
+    "fact1": "salt-affected land in India", "fact2": "produce lost every year on this land", "fact3": "projected by 2050",
+    "staff_link": "Officer, planner or nutrition programme? Sign in",
+    "choose_language": "Choose your language",
+    "step": "Step", "step_language": "Language", "step_land": "Your land", "step_confirm": "Confirm", "step_advice": "Advice",
+    "tap_speak": "Tap the microphone and say your village and what you grow",
+    "listening": "Listening. Tap again to stop.", "thinking": "Understanding what you said", "understood": "Understood",
+    "we_heard": "We heard", "or_choose": "Or choose yourself",
+    "district": "District", "grows_now": "What do you grow now?", "season": "Season",
+    "kharif": "Kharif (monsoon)", "rabi": "Rabi (winter)",
+    "next": "Next", "back": "Back", "continue": "Continue",
+    "is_this_right": "Is this right?", "yes_show": "Yes, show advice", "change": "Change",
+    "land": "Land", "salt_level": "Salt level", "high": "High", "medium": "Medium", "low": "Low",
+    "district_estimate": "district estimate",
+    "best_crop": "Best crop for your land", "likely_profit": "likely profit per acre", "to": "to",
+    "better_than_now": "Better than your current crop in {n} of 10 seasons",
+    "seed": "Seed", "buyer": "Buyer", "now": "Now", "typical": "typical per acre",
+    "listen": "Listen", "share": "Share on WhatsApp", "why": "Why?", "why_title": "Why this advice",
+    "other_options": "See other options", "hide_options": "Hide other options",
+    "what_you_grow_now": "what you grow now", "ask_about": "Ask an officer about this",
+    "SAFE": "Safe", "OKAY": "Okay", "RISKY": "Risky", "NO_DATA": "No data",
+    "start_again": "Start again", "how_sure": "How sure we are",
+    "ask_title": "Ask an officer", "record_question": "Tap to speak your question", "type_question": "Your question",
+    "phone": "Mobile number", "consent_text": "I agree that the agriculture officer of my district can see my number and call me back.",
+    "send": "Send question", "sent_title": "Question sent", "your_ref": "Your reference number",
+    "keep_ref": "Keep this number. Use it with the last 4 digits of your mobile to see the reply.",
+    "status_title": "Check your reply", "ref_code": "Reference number", "last4": "Last 4 digits of your mobile", "check": "Check",
+    "no_reply_yet": "No reply yet. The officer will reply soon.", "officer_reply": "Officer's reply", "your_question": "Your question",
+    "notices_title": "District notices", "no_notices": "No notices for this district right now.",
+    "report_title": "Report your harvest", "crop": "Crop", "year": "Year", "yield_q": "Harvest (quintal per acre)",
+    "problems": "Problems you faced", "prob_salt": "Salt damage", "prob_water_shortage": "Water shortage", "prob_flooding": "Flooding",
+    "prob_disease": "Disease", "prob_pests": "Pests", "prob_low_price": "Low price", "prob_no_buyer": "No buyer", "prob_seed": "Seed problem",
+    "submit": "Submit", "thanks_report": "Thank you. Your report helps check and improve the advice.",
+    "audio_preparing": "Preparing audio", "voice_off": "Voice is not available right now. Please choose below.",
+    "mic_blocked": "Microphone is blocked. Please choose below instead.", "error_generic": "Something went wrong. Try again.",
+    "crop_rice": "Rice", "crop_csr_rice": "Salt-tolerant rice", "crop_wheat": "Wheat", "crop_barley": "Barley", "crop_jowar": "Jowar",
+    "crop_mustard": "Mustard", "crop_cotton": "Cotton", "crop_quinoa": "Quinoa", "crop_salicornia": "Salicornia",
+    "per_acre": "per acre", "no_profit_data": "No market price data, so profit cannot be worked out.",
+    "footer_note": "Student prototype by Team RogueDevs, MJCET, for DATANYX'26. Not a Government of India website.",
+    "say_again": "We could not match a district. Please try again or choose below.",
+}
+
+
+def translate(text: str, code: str, client: httpx.Client) -> str:
+    for attempt in range(4):
+        r = client.post("https://api.sarvam.ai/translate", headers={"api-subscription-key": KEY},
+                        json={"input": text, "source_language_code": "en-IN", "target_language_code": code,
+                              "model": "sarvam-translate:v1", "mode": "formal", "numerals_format": "international"})
+        if r.status_code == 200:
+            return r.json()["translated_text"]
+        time.sleep(1.5 * (attempt + 1))
+    print("failed", code, text[:40], r.status_code, r.text[:120], file=sys.stderr)
+    return text
+
+
+def main():
+    cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    out = {"en": EN}
+    with httpx.Client(timeout=30) as client:
+        for lang, code in LANGS.items():
+            out[lang] = {}
+            for k, v in EN.items():
+                ck = f"{lang}|{v}"
+                if ck not in cache:
+                    cache[ck] = translate(v.replace("{n}", "N"), code, client).replace("N", "{n}") if "{n}" in v else translate(v, code, client)
+                out[lang][k] = cache[ck]
+            print(lang, "done")
+            CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
+    OVERRIDES = {"ta": {"SAFE": "பாதுகாப்பானது", "RISKY": "ஆபத்தானது", "OKAY": "பரவாயில்லை"}}
+    for lang, kv in OVERRIDES.items():
+        out[lang].update(kv)
+    for lang in out:  # keep brand names and placeholders intact
+        for k in ("SAFE", "OKAY", "RISKY", "NO_DATA"):
+            out[lang].setdefault(k, EN[k])
+    js = "window.I18N = " + json.dumps(out, ensure_ascii=False, indent=1) + ";\n"
+    (ROOT / "static" / "js" / "i18n.js").write_text(js, encoding="utf-8")
+    print("wrote static/js/i18n.js", sum(len(v) for v in out.values()), "strings")
+
+
+if __name__ == "__main__":
+    main()

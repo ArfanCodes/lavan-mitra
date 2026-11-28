@@ -1,0 +1,1063 @@
+/* SaltSense portal. All text from the server is inserted with textContent (never innerHTML) to prevent XSS. */
+(function () {
+  "use strict";
+
+  // ------------------------------------------------------------------ helpers
+  const $ = (s, el) => (el || document).querySelector(s);
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (v === null || v === undefined || v === false) continue;
+        if (k === "class") el.className = v;
+        else if (k === "text") el.textContent = v;
+        else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+        else if (k === "style") el.style.cssText = v; // CSSOM, allowed by the strict CSP
+        else el.setAttribute(k, v === true ? "" : String(v));
+      }
+    }
+    for (const kid of kids.flat()) {
+      if (kid === null || kid === undefined || kid === false) continue;
+      el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  const svgNS = "http://www.w3.org/2000/svg";
+  function s(tag, attrs, ...kids) {
+    const el = document.createElementNS(svgNS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+    for (const kid of kids.flat()) if (kid) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+    return el;
+  }
+  const ICON = {
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    chat: '<path d="M4 5h16v11H8l-4 4z"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+    speaker: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
+    stop: '<rect x="7" y="7" width="10" height="10" rx="1"/>',
+  };
+  function icon(name, color, size) {
+    const el = document.createElementNS(svgNS, "svg");
+    el.setAttribute("width", size || 24); el.setAttribute("height", size || 24); el.setAttribute("viewBox", "0 0 24 24");
+    el.setAttribute("fill", "none"); el.setAttribute("stroke", color || "currentColor"); el.setAttribute("stroke-width", "1.9");
+    el.setAttribute("stroke-linecap", "round"); el.setAttribute("stroke-linejoin", "round"); el.setAttribute("aria-hidden", "true");
+    // ICON strings are constants defined above, never user data
+    el.innerHTML = ICON[name];
+    return el;
+  }
+  const inr = (v) => (v === null || v === undefined) ? "–" : (v < 0 ? "−" : "") + "₹" + Math.abs(Math.round(v)).toLocaleString("en-IN");
+  const inrK = (v) => (v < 0 ? "−" : "") + "₹" + Math.abs(Math.round(v / 1000)) + "k";
+  const fmtDate = (ts) => new Date(ts * 1000).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 4200);
+  }
+
+  // ------------------------------------------------------------------ state and i18n
+  const LANG_NAMES = { te: "తెలుగు", ta: "தமிழ்", bn: "বাংলা", gu: "ગુજરાતી", hi: "हिन्दी", en: "English" };
+  const S = {
+    lang: "en", meta: null, user: null, csrf: null,
+    f: { step: 1, district: null, crop: "rice", season: "kharif", heard: null, advice: null, showMore: false, audioCache: {} },
+  };
+  try { const l = localStorage.getItem("ss_lang"); if (l && LANG_NAMES[l]) S.lang = l; } catch (e) { /* storage blocked */ }
+  function t(key, vars) {
+    const dict = (window.I18N && (window.I18N[S.lang] || window.I18N.en)) || {};
+    let str = dict[key] || (window.I18N && window.I18N.en[key]) || key;
+    if (vars) for (const [k, v] of Object.entries(vars)) str = str.split("{" + k + "}").join(String(v));
+    return str;
+  }
+  function setLang(l) {
+    S.lang = l;
+    try { localStorage.setItem("ss_lang", l); } catch (e) { /* ignore */ }
+    document.documentElement.lang = l;
+    $("#lang-select").value = l;
+    document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.getAttribute("data-i18n"))));
+  }
+  const cropName = (id) => t("crop_" + id);
+  const districtById = (id) => S.meta.districts.find((d) => d.id === id);
+
+  // ------------------------------------------------------------------ api
+  async function api(path, opts) {
+    opts = opts || {};
+    const init = { method: opts.method || "GET", headers: {}, credentials: "same-origin" };
+    if (opts.body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(opts.body); }
+    if (opts.form) init.body = opts.form;
+    if (init.method !== "GET" && S.csrf) init.headers["X-CSRF-Token"] = S.csrf;
+    let res;
+    try { res = await fetch(path, init); } catch (e) { throw new Error(t("error_generic")); }
+    if (opts.raw) { if (!res.ok) throw new Error(t("error_generic")); return res; }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* empty */ }
+    if (!res.ok) {
+      if (res.status === 401 && S.user) { S.user = null; S.csrf = null; renderChrome(); }
+      throw new Error((data && data.detail) || t("error_generic"));
+    }
+    return data;
+  }
+
+  // ------------------------------------------------------------------ voice
+  const Voice = {
+    rec: null, chunks: [], stream: null, timer: null,
+    supported() { return !!(navigator.mediaDevices && window.MediaRecorder); },
+    async start(onStop) {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      this.rec = new MediaRecorder(this.stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      this.chunks = [];
+      this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+      this.rec.onstop = () => {
+        this.stream.getTracks().forEach((tr) => tr.stop());
+        clearTimeout(this.timer);
+        onStop(new Blob(this.chunks, { type: (this.rec.mimeType || "audio/webm").split(";")[0] }));
+      };
+      this.rec.start();
+      this.timer = setTimeout(() => this.stop(), 25000);
+    },
+    stop() { if (this.rec && this.rec.state === "recording") this.rec.stop(); },
+    async transcribe(blob) {
+      const fd = new FormData();
+      const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+      fd.append("audio", blob, "speech." + ext);
+      fd.append("language", S.lang);
+      return api("/api/voice/stt", { method: "POST", form: fd });
+    },
+  };
+  let currentAudio = null;
+  async function speak(englishText, btn) {
+    const key = S.lang + "|" + englishText;
+    try {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = t("audio_preparing"); }
+      let url = S.f.audioCache[key];
+      if (!url) url = S.f.audioCache[key] = await prepareAudio(englishText);
+      currentAudio = new Audio(url);
+      await currentAudio.play();
+    } catch (e) {
+      toast(t("voice_off"));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+    }
+  }
+  async function prepareAudio(englishText, alreadyLocal) {
+    let text = englishText;
+    if (S.lang !== "en" && !alreadyLocal) {
+      const tr = await api("/api/voice/translate", { method: "POST", body: { texts: [englishText], language: S.lang } });
+      text = tr.texts[0];
+    }
+    const res = await api("/api/voice/tts", { method: "POST", body: { text: text.slice(0, 600), language: S.lang }, raw: true });
+    return URL.createObjectURL(await res.blob());
+  }
+  async function translateList(texts) {
+    if (S.lang === "en" || !texts.length) return texts;
+    try { return (await api("/api/voice/translate", { method: "POST", body: { texts: texts.slice(0, 20), language: S.lang } })).texts; }
+    catch (e) { return texts; }
+  }
+
+  // Keyword matching on what the farmer said (any of the six languages or English place names).
+  const DISTRICT_WORDS = {
+    krishna: ["krishna", "machilipatnam", "bandar", "కృష్ణ", "మచిలీపట్నం", "బందరు", "కృష్ణా", "कृष्णा", "मछलीपट्टनम"],
+    wgodavari: ["godavari", "bhimavaram", "గోదావరి", "భీమవరం", "पश्चिम गोदावरी", "भीमावरम"],
+    ramnad: ["ramanathapuram", "ramnad", "rameswaram", "ராமநாதபுரம்", "இராமநாதபுரம்", "ராம்நாட்", "ராமேஸ்வரம்", "रामनाथपुरम"],
+    s24pgs: ["sundarban", "parganas", "gosaba", "সুন্দরবন", "পরগনা", "গোসাবা", "সুন্দরবনে", "सुंदरबन", "परगना"],
+    kachchh: ["kutch", "kachchh", "bhuj", "કચ્છ", "ભુજ", "कच्छ", "भुज"],
+  };
+  const CROP_WORDS = {
+    rice: ["rice", "paddy", "వరి", "బియ్యం", "நெல்", "அரிசி", "ধান", "চাল", "ડાંગર", "ચોખા", "धान", "चावल"],
+    cotton: ["cotton", "పత్తి", "பருத்தி", "তুলা", "কাপাস", "કપાસ", "कपास"],
+    jowar: ["jowar", "sorghum", "జొన్న", "சோளம்", "জোয়ার", "જુવાર", "ज्वार"],
+    wheat: ["wheat", "గోధుమ", "கோதுமை", "গম", "ઘઉં", "गेहूं", "गेहूँ"],
+    mustard: ["mustard", "ఆవాలు", "கடுகு", "সরিষা", "রাই", "રાઈ", "સરસવ", "सरसों"],
+  };
+  function matchLand(text) {
+    const low = (text || "").toLowerCase();
+    const find = (dict) => Object.keys(dict).find((k) => dict[k].some((w) => low.includes(w.toLowerCase())));
+    return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS) };
+  }
+
+  // ------------------------------------------------------------------ chrome: menu, who, ticker
+  const ROUTES = {};
+  function navItems() {
+    const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
+    if (!S.user) return farmer.concat([["method", "nav_method"], ["login", "nav_login"]]);
+    const r = S.user.role;
+    const staff = [["desk", "Analysis desk"]];
+    if (r === "officer" || r === "admin") staff.unshift(["inbox", "Farmer questions"]), staff.push(["tools", "Notices, visits, feedback"]);
+    if (r === "planner" || r === "admin") staff.push(["planner", "District planner"]);
+    if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
+    if (r === "admin") staff.push(["admin", "Admin"]);
+    return [["home", "nav_home"]].concat(staff, [["method", "nav_method"]]);
+  }
+  function renderChrome() {
+    const menu = $("#menu"); menu.replaceChildren();
+    const cur = (location.hash || "#home").slice(1).split("-")[0] || "home";
+    for (const [id, key] of navItems()) menu.append(h("a", { href: "#" + id, class: cur === id ? "on" : null }, key.includes(" ") || !key.startsWith("nav_") ? key : t(key)));
+    const who = $("#who"); who.replaceChildren();
+    if (S.user) {
+      who.append(h("span", null, h("b", { text: S.user.display_name }), " · " + S.user.role + (S.user.district_id ? " · " + districtById(S.user.district_id).name : "")));
+      who.append(h("button", { class: "btn btn-o btn-s", type: "button", onclick: logout }, "Sign out"));
+    }
+    const fl = $("#footer-links"); fl.replaceChildren();
+    for (const [id, key] of navItems()) fl.append(h("a", { href: "#" + id }, key.startsWith("nav_") ? t(key) : key));
+  }
+  async function loadTicker() {
+    const d = S.f.district || (S.user && S.user.district_id) || "krishna";
+    try {
+      const rows = await api("/api/advisories?district_id=" + encodeURIComponent(d));
+      if (rows.length) {
+        $("#tick-text").textContent = rows.map((r) => r.title + ": " + r.body).join("   ·   ");
+        $("#tick").hidden = false;
+      } else $("#tick").hidden = true;
+    } catch (e) { $("#tick").hidden = true; }
+  }
+  async function logout() {
+    try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { /* ignore */ }
+    S.user = null; S.csrf = null; renderChrome(); location.hash = "#home";
+  }
+
+  // ------------------------------------------------------------------ router
+  async function route() {
+    const hash = (location.hash || "#home").slice(1) || "home";
+    const name = ROUTES[hash] ? hash : "home";
+    const view = $("#view");
+    view.replaceChildren();
+    renderChrome();
+    const label = navItems().find((n) => n[0] === name);
+    $("#crumb").replaceChildren(name === "home" ? t("nav_home") : h("span", null, h("a", { href: "#home", text: t("nav_home") }), " › " + (label ? (label[1].startsWith("nav_") ? t(label[1]) : label[1]) : name)));
+    try { await ROUTES[name](view); } catch (e) { view.append(h("div", { class: "disc", text: e.message })); }
+    view.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  // ================================================================== FARMER VIEWS
+  ROUTES.home = (v) => {
+    const big = (href, ic, key) => h("a", { class: "bigbtn", href }, h("span", { class: "ic" }, icon(ic, "#fff", 26)), h("span", { text: t(key) }));
+    v.append(
+      h("div", { class: "hero" },
+        h("h1", { text: t("home_title") }),
+        h("div", { class: "bigbtns" }, big("#advice", "mic", "btn_advice"), big("#ask", "chat", "btn_ask"), big("#notices", "bell", "btn_notices"))),
+      h("div", { class: "facts" },
+        h("div", null, h("b", { class: "num", text: "6.73 M ha" }), h("small", { text: t("fact1") + " · ICAR-CSSRI" })),
+        h("div", null, h("b", { class: "num", text: "≈ 17 M t" }), h("small", { text: t("fact2") + " · ICAR-CSSRI" })),
+        h("div", null, h("b", { class: "num", text: "16.2 M ha" }), h("small", { text: t("fact3") + " · ICAR-CSSRI" }))),
+      S.user ? null : h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
+  };
+
+  function stepper() {
+    const st = ["step_language", "step_land", "step_confirm", "step_advice"];
+    return h("div", { class: "steps", "aria-label": "Progress" }, st.map((k, i) =>
+      h("div", { class: i + 1 === S.f.step ? "on" : i + 1 < S.f.step ? "done" : null, "aria-current": i + 1 === S.f.step ? "step" : null }, t(k))));
+  }
+
+  ROUTES.advice = async (v) => {
+    const f = S.f;
+    if (!f.district) f.district = "krishna";
+    v.append(h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
+    if (f.step === 1) {
+      const box = h("div", { class: "card" }, h("h2", { text: t("choose_language") }));
+      const grid = h("div", { class: "langs", style: "margin-top:14px" });
+      for (const [code, name] of Object.entries(LANG_NAMES))
+        grid.append(h("button", { class: "lang", type: "button", lang: code, "aria-pressed": String(S.lang === code), onclick: () => { setLang(code); f.step = 2; route(); } }, name));
+      box.append(grid); v.append(box); return;
+    }
+    if (f.step === 2) return adviceStep2(v);
+    if (f.step === 3) return adviceStep3(v);
+    return adviceStep4(v);
+  };
+
+  function adviceStep2(v) {
+    const f = S.f;
+    const state = h("div", { class: "note", text: t("tap_speak") });
+    const heardBox = h("div");
+    const mic = h("button", { class: "mic", type: "button", "aria-label": t("tap_speak") }, icon("mic", "#fff", 48));
+    let recording = false;
+    mic.addEventListener("click", async () => {
+      if (!Voice.supported()) { toast(t("voice_off")); return; }
+      if (recording) { Voice.stop(); return; }
+      try {
+        await Voice.start(async (blob) => {
+          recording = false; mic.classList.remove("live"); mic.classList.add("busy");
+          state.replaceChildren(t("thinking"));
+          try {
+            const r = await Voice.transcribe(blob);
+            const m = matchLand(r.transcript);
+            heardBox.replaceChildren();
+            const chips = h("div", { class: "chips" });
+            if (m.district) { f.district = m.district; chips.append(h("span", { class: "chip", text: t("district") + ": " + districtById(m.district).local_name })); }
+            if (m.crop) { f.crop = m.crop; chips.append(h("span", { class: "chip", text: t("grows_now") + " " + cropName(m.crop) })); }
+            heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
+              m.district ? h("div", { class: "rowacts" }, h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("continue"))) : h("p", { class: "err", text: t("say_again") })));
+            state.replaceChildren(t("understood"));
+            syncManual();
+          } catch (e) { state.replaceChildren(t("voice_off")); }
+          mic.classList.remove("busy");
+        });
+        recording = true; mic.classList.add("live");
+        state.replaceChildren(h("div", { class: "bars", "aria-hidden": "true" }, h("i"), h("i"), h("i"), h("i"), h("i")), t("listening"));
+      } catch (e) { toast(t("mic_blocked")); }
+    });
+
+    const dSel = h("select", { id: "f-district" });
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, d.local_name + " · " + d.name));
+    dSel.addEventListener("change", () => (f.district = dSel.value));
+    const sSel = h("select", { id: "f-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
+    sSel.value = f.season; sSel.addEventListener("change", () => (f.season = sSel.value));
+    const cropsBox = h("div", { class: "crops", role: "group", "aria-label": t("grows_now") });
+    const cropBtns = ["rice", "cotton", "jowar"].map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.crop === id), onclick: () => { f.crop = id; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id))); } }, cropName(id)));
+    cropBtns.forEach((b, i) => (b.dataset.id = ["rice", "cotton", "jowar"][i]));
+    cropsBox.append(...cropBtns);
+    function syncManual() { dSel.value = f.district; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); }
+
+    v.append(
+      h("div", { class: "card center" }, h("h2", { text: t("tap_speak") }), mic, state, heardBox),
+      h("div", { class: "or", text: t("or_choose") }),
+      h("div", { class: "card" }, h("div", { class: "form two" },
+        h("div", null, h("label", { for: "f-district", text: t("district") }), dSel),
+        h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
+        h("div", null, h("label", { text: t("grows_now") }), cropsBox)),
+        h("div", { class: "rowacts" },
+          h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
+          h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("next")))));
+  }
+
+  function adviceStep3(v) {
+    const f = S.f; const d = districtById(f.district);
+    const level = d.salinity.ece >= 8 ? t("high") : d.salinity.ece >= 4 ? t("medium") : t("low");
+    v.append(h("div", { class: "card" }, h("h2", { text: t("is_this_right") }),
+      h("dl", { class: "kv", style: "font-size:18px" },
+        h("dt", { text: t("land") }), h("dd", { text: d.local_name + " · " + d.state }),
+        h("dt", { text: t("grows_now") }), h("dd", { text: cropName(f.crop) }),
+        h("dt", { text: t("season") }), h("dd", { text: t(f.season) }),
+        h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + t("district_estimate") })),
+      h("div", { class: "rowacts" },
+        h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 4; f.showMore = false; f.advice = null; route(); } }, t("yes_show")),
+        h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 2; route(); } }, t("change")))));
+  }
+
+  function adviceSentence(best, cur) {
+    const p = best.profit_acre;
+    let sentence = `The best crop for your land is ${cropEn(best.id)}.`;
+    if (p.p50 !== null) sentence += ` You can expect about ${Math.round(p.p10 / 1000)} to ${Math.round(p.p90 / 1000)} thousand rupees profit per acre. This is a ${best.label.toLowerCase()} choice.`;
+    if (p.better_than_now !== null) sentence += ` It does better than your ${cropEn(cur.id).toLowerCase()} in ${p.better_than_now} out of 10 seasons.`;
+    sentence += ` Seed: ${best.seed.label}.`;
+    return sentence;
+  }
+  const cropEn = (id) => (window.I18N.en["crop_" + id] || id);
+
+  async function adviceStep4(v) {
+    const f = S.f;
+    const holder = h("div", { class: "card", text: t("thinking") }); v.append(holder);
+    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season } });
+    const res = f.advice; holder.remove();
+    const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
+    const best = list[0]; const cur = res.crops.find((c) => c.is_current);
+    const d = districtById(f.district);
+    if (!best) { v.append(h("div", { class: "disc", text: t("no_profit_data") })); return; }
+    const p = best.profit_acre;
+    const whyBox = h("div", { class: "why", hidden: true }, h("b", { text: t("why_title") }), h("ul"));
+    const reasonsEn = best.reasons.concat(best.cautions).slice(0, 6);
+    const listenBtn = h("button", { class: "btn btn-n", type: "button" }, icon("speaker", "#fff", 20), t("listen"));
+    const sentence = adviceSentence(best, cur);
+    listenBtn.addEventListener("click", () => speak(sentence, listenBtn));
+    const wa = "https://wa.me/?text=" + encodeURIComponent("SaltSense: " + sentence);
+
+    v.append(h("div", { class: "best" },
+      h("div", { class: "top", text: t("best_crop") + " · " + d.local_name }),
+      h("div", { class: "body" },
+        h("div", { class: "crop", text: cropName(best.id) }),
+        p.p50 !== null ? h("div", { class: "money num", text: inr(p.p10) + " " + t("to") + " " + inr(p.p90) }) : null,
+        h("div", { class: "note", style: "font-size:15px", text: t("likely_profit") }),
+        h("div", { class: "row", style: "margin-top:12px" }, h("span", { class: "lbl " + best.label, text: t(best.label) }),
+          p.better_than_now !== null ? h("span", { style: "font-weight:600", text: t("better_than_now", { n: p.better_than_now }) }) : null),
+        h("dl", { class: "kv" },
+          h("dt", { text: t("seed") }), h("dd", { text: best.seed.label }),
+          h("dt", { text: t("buyer") }), h("dd", { text: best.buyer.label }),
+          h("dt", { text: t("now") }), h("dd", { class: "num", text: cropName(cur.id) + ": " + inr(cur.profit_acre.p50) + " " + t("typical") }),
+          h("dt", { text: t("how_sure") }), h("dd", null, h("span", { class: "conf " + best.confidence, text: best.confidence }))),
+        h("div", { class: "rowacts" }, listenBtn,
+          h("a", { class: "btn btn-o", href: wa, target: "_blank", rel: "noopener noreferrer" }, t("share")),
+          h("button", { class: "btn btn-o", type: "button", "aria-expanded": "false", onclick: async (e) => {
+            whyBox.hidden = !whyBox.hidden; e.currentTarget.setAttribute("aria-expanded", String(!whyBox.hidden));
+            if (!whyBox.hidden && !whyBox.dataset.done) {
+              const ul = $("ul", whyBox); ul.replaceChildren(h("li", { text: "…" }));
+              const tr = await translateList(reasonsEn); ul.replaceChildren(...tr.map((x) => h("li", { text: x }))); whyBox.dataset.done = "1";
+            }
+          } }, t("why"))),
+        whyBox)));
+
+    const more = h("div", { hidden: !f.showMore });
+    for (const c of list.slice(1, 3).concat([cur])) {
+      more.append(h("div", { class: "alt" }, h("div", null,
+        h("div", { class: "nm", text: cropName(c.id) + (c.is_current ? " (" + t("what_you_grow_now") + ")" : "") }),
+        h("div", { class: "num", text: c.profit_acre.p50 === null ? t("no_profit_data") : inr(c.profit_acre.p10) + " " + t("to") + " " + inr(c.profit_acre.p90) + " " + t("per_acre") })),
+        h("span", { class: "lbl " + c.label, text: t(c.label) })));
+    }
+    v.append(h("div", { class: "card", style: "margin-top:14px" },
+      h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.showMore = !f.showMore; more.hidden = !f.showMore; } }, t("other_options")), more));
+    v.append(h("div", { class: "rowacts" },
+      h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
+      h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; f.advice = null; route(); } }, t("start_again"))));
+    // Prepare the spoken version in the background so "Listen" plays at once.
+    const key = S.lang + "|" + sentence;
+    if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {});
+  }
+
+  ROUTES.ask = (v) => {
+    const f = S.f;
+    v.append(h("div", { class: "secHead" }, h("h1", { text: t("ask_title") })));
+    const q = h("textarea", { id: "q-text", maxlength: "1000" });
+    const phone = h("input", { id: "q-phone", type: "tel", inputmode: "numeric", autocomplete: "tel", maxlength: "13", placeholder: "98XXXXXX10" });
+    const dSel = h("select", { id: "q-district" });
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (f.district || "krishna") ? true : null }, d.local_name + " · " + d.name));
+    const consent = h("input", { type: "checkbox", id: "q-consent" });
+    const err = h("div", { class: "err", role: "alert" });
+    const state = h("div", { class: "note" });
+    let fromVoice = false, recording = false;
+    const mic = h("button", { class: "btn btn-o", type: "button" }, icon("mic", "#1B6B34", 20), t("record_question"));
+    mic.addEventListener("click", async () => {
+      if (!Voice.supported()) { toast(t("voice_off")); return; }
+      if (recording) { Voice.stop(); return; }
+      try {
+        await Voice.start(async (blob) => {
+          recording = false; mic.classList.remove("btn-r"); state.textContent = t("thinking");
+          try { const r = await Voice.transcribe(blob); q.value = (q.value ? q.value + " " : "") + r.transcript; fromVoice = true; state.textContent = t("understood"); }
+          catch (e) { state.textContent = t("voice_off"); }
+        });
+        recording = true; mic.classList.add("btn-r"); state.textContent = t("listening");
+      } catch (e) { toast(t("mic_blocked")); }
+    });
+    const send = h("button", { class: "btn btn-p", type: "submit" }, t("send"));
+    const form = h("form", { class: "card form", novalidate: true },
+      h("div", null, h("label", { for: "q-district", text: t("district") }), dSel),
+      h("div", null, h("label", { for: "q-text", text: t("type_question") }), h("div", { class: "row", style: "margin-bottom:8px" }, mic, state), q),
+      h("div", null, h("label", { for: "q-phone", text: t("phone") }), phone),
+      h("label", { class: "check", for: "q-consent" }, consent, h("span", { text: t("consent_text") })),
+      err, h("div", null, send));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = "";
+      if (q.value.trim().length < 3) { err.textContent = t("type_question"); q.focus(); return; }
+      if (!/^(\+?91)?[6-9]\d{9}$/.test(phone.value.replace(/[\s-]/g, ""))) { err.textContent = t("phone"); phone.focus(); return; }
+      if (!consent.checked) { err.textContent = t("consent_text"); return; }
+      send.disabled = true;
+      try {
+        const r = await api("/api/questions", { method: "POST", body: { district_id: dSel.value, phone: phone.value, language: S.lang, question: q.value, from_voice: fromVoice, consent: true, context_crop: f.crop, context_season: f.season } });
+        v.replaceChildren(h("div", { class: "secHead" }, h("h1", { text: t("sent_title") })),
+          h("div", { class: "ok-box stack" }, h("div", { text: t("your_ref") }), h("div", { class: "ref", text: r.ref_code }), h("div", { text: t("keep_ref") }),
+            h("div", null, h("a", { class: "btn btn-p", href: "#status" }, t("nav_status")))));
+      } catch (ex) { err.textContent = ex.message; send.disabled = false; }
+    });
+    v.append(form);
+  };
+
+  ROUTES.status = (v) => {
+    v.append(h("div", { class: "secHead" }, h("h1", { text: t("status_title") })));
+    const ref = h("input", { id: "s-ref", type: "text", autocomplete: "off", placeholder: "SS-ABC234", maxlength: "12" });
+    const last4 = h("input", { id: "s-last4", type: "tel", inputmode: "numeric", maxlength: "4" });
+    const err = h("div", { class: "err", role: "alert" }); const out = h("div", { class: "stack", style: "margin-top:14px" });
+    const form = h("form", { class: "card form two", novalidate: true },
+      h("div", null, h("label", { for: "s-ref", text: t("ref_code") }), ref),
+      h("div", null, h("label", { for: "s-last4", text: t("last4") }), last4),
+      h("div", null, h("button", { class: "btn btn-p", type: "submit" }, t("check"))), err);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = ""; out.replaceChildren();
+      try {
+        const r = await api("/api/questions/lookup", { method: "POST", body: { ref_code: ref.value, phone_last4: last4.value } });
+        out.append(h("div", { class: "card" }, h("div", { class: "note", text: t("your_question") }), h("p", { text: r.question })));
+        if (!r.replies.length) out.append(h("div", { class: "disc", text: t("no_reply_yet") }));
+        for (const rep of r.replies) {
+          const b = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+          b.addEventListener("click", async () => {
+            try { b.disabled = true; const u = await prepareAudio(rep.reply_text, true); new Audio(u).play(); } catch (x) { toast(t("voice_off")); } finally { b.disabled = false; }
+          });
+          out.append(h("div", { class: "ok-box stack" }, h("b", { text: t("officer_reply") + " · " + rep.display_name }), h("div", { text: rep.reply_text }), h("div", null, b), h("div", { class: "note", text: fmtDate(rep.created_at) })));
+        }
+      } catch (ex) { err.textContent = ex.message; }
+    });
+    v.append(form, out);
+  };
+
+  ROUTES.notices = async (v) => {
+    v.append(h("div", { class: "secHead" }, h("h1", { text: t("notices_title") })));
+    const dSel = h("select", { id: "n-district", style: "max-width:420px" });
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (S.f.district || "krishna") ? true : null }, d.local_name + " · " + d.name));
+    const list = h("div", { class: "stack", style: "margin-top:14px" });
+    async function load() {
+      list.replaceChildren(h("div", { class: "note", text: "…" }));
+      S.f.district = dSel.value;
+      const rows = await api("/api/advisories?district_id=" + encodeURIComponent(dSel.value));
+      list.replaceChildren();
+      if (!rows.length) list.append(h("div", { class: "disc", text: t("no_notices") }));
+      for (const r of rows) {
+        const b = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+        b.addEventListener("click", () => speak(r.title + ". " + r.body, b));
+        list.append(h("div", { class: "card stack" }, h("h2", { text: r.title }), h("div", { text: r.body }), h("div", { class: "row" }, b, h("span", { class: "note", text: fmtDate(r.created_at) }))));
+      }
+      loadTicker();
+    }
+    dSel.addEventListener("change", load);
+    v.append(h("label", { for: "n-district", text: t("district") }), dSel, list);
+    await load();
+  };
+
+  ROUTES.report = (v) => {
+    v.append(h("div", { class: "secHead" }, h("h1", { text: t("report_title") })));
+    const dSel = h("select", { id: "r-district" }); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, d.local_name + " · " + d.name));
+    dSel.value = S.f.district || "krishna";
+    const cSel = h("select", { id: "r-crop" }); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
+    const sSel = h("select", { id: "r-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
+    const year = h("input", { id: "r-year", type: "number", min: "2020", max: "2030", value: String(new Date().getFullYear()) });
+    const yq = h("input", { id: "r-yield", type: "number", min: "0", max: "500", step: "0.1" });
+    const ref = h("input", { id: "r-ref", type: "text", maxlength: "12", placeholder: "SS-ABC234" });
+    const probs = ["salt", "water_shortage", "flooding", "disease", "pests", "low_price", "no_buyer", "seed"];
+    const boxes = probs.map((p) => h("input", { type: "checkbox", value: p, id: "p-" + p }));
+    const err = h("div", { class: "err", role: "alert" });
+    const form = h("form", { class: "card form two", novalidate: true },
+      h("div", null, h("label", { for: "r-district", text: t("district") }), dSel),
+      h("div", null, h("label", { for: "r-crop", text: t("crop") }), cSel),
+      h("div", null, h("label", { for: "r-season", text: t("season") }), sSel),
+      h("div", null, h("label", { for: "r-year", text: t("year") }), year),
+      h("div", null, h("label", { for: "r-yield", text: t("yield_q") }), yq),
+      h("div", null, h("label", { for: "r-ref", text: t("ref_code") }), ref),
+      h("fieldset", { style: "border:0;padding:0;margin:0" }, h("legend", { style: "font-weight:600", text: t("problems") }),
+        h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, probs.map((p, i) => h("label", { class: "check", for: "p-" + p }, boxes[i], h("span", { text: t("prob_" + p) }))))),
+      err, h("div", null, h("button", { class: "btn btn-p", type: "submit" }, t("submit"))));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = "";
+      try {
+        await api("/api/feedback", { method: "POST", body: { district_id: dSel.value, crop_id: cSel.value, season: sSel.value, year: Number(year.value),
+          yield_q_acre: yq.value === "" ? null : Number(yq.value), problems: boxes.filter((b) => b.checked).map((b) => b.value), ref_code: ref.value || null } });
+        v.replaceChildren(h("div", { class: "ok-box", text: t("thanks_report") }));
+      } catch (ex) { err.textContent = ex.message; }
+    });
+    v.append(form);
+  };
+
+  // ================================================================== STAFF VIEWS
+  ROUTES.login = (v) => {
+    if (S.user) { location.hash = "#" + (S.user.role === "officer" ? "inbox" : S.user.role === "nutrition" ? "nutrition" : S.user.role === "planner" ? "planner" : "desk"); return; }
+    const u = h("input", { id: "l-user", type: "text", autocomplete: "username", maxlength: "40" });
+    const p = h("input", { id: "l-pass", type: "password", autocomplete: "current-password", maxlength: "128" });
+    const err = h("div", { class: "err", role: "alert" });
+    const btn = h("button", { class: "btn btn-p", type: "submit" }, "Sign in");
+    const form = h("form", { class: "card form", novalidate: true, style: "max-width:440px" },
+      h("div", null, h("label", { for: "l-user", text: "Username" }), u),
+      h("div", null, h("label", { for: "l-pass", text: "Password" }), p), err, h("div", null, btn),
+      h("div", { class: "note", text: "Accounts are created by the portal admin. After 5 wrong tries an account is locked for 15 minutes." }));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = ""; btn.disabled = true;
+      try {
+        const r = await api("/api/auth/login", { method: "POST", body: { username: u.value, password: p.value } });
+        S.user = r.user; S.csrf = r.csrf_token; p.value = "";
+        location.hash = "#" + (S.user.role === "officer" ? "inbox" : S.user.role === "nutrition" ? "nutrition" : S.user.role === "planner" ? "planner" : "desk");
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    });
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Officer and government sign in" })), form);
+  };
+  function needUser(roles) {
+    if (!S.user) { location.hash = "#login"; throw new Error("Please sign in."); }
+    if (roles && !roles.includes(S.user.role)) throw new Error("You do not have access to this page.");
+  }
+
+  // ---------------------------------------------------------------- analysis desk (What-If, ranking, explain, mix, plan)
+  const desk = { district_id: null, current_crop: "rice", season: "kharif", soil_ec: null, soil_test_type: "ece", water_source: null, water_ec: null,
+    weights: { grows: 30, pays: 50, feeds: 20 }, salt_change: 0, rain_change_pct: 0, price_change_pct: 0, cost_change_pct: 0, preset: "farmer", selected: null };
+  const PRESETS = { farmer: { grows: 30, pays: 50, feeds: 20 }, nutrition: { grows: 30, pays: 30, feeds: 40 }, planner: { grows: 34, pays: 33, feeds: 33 } };
+
+  ROUTES.desk = async (v) => {
+    needUser(["officer", "planner", "nutrition", "admin"]);
+    if (!desk.district_id) desk.district_id = S.user.district_id || "krishna";
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Analysis desk" }), h("span", { class: "note", text: "1,000 simulated seasons per crop" })));
+    const left = h("div", { class: "panel" }, h("h3", { text: "Land and what-if" }));
+    const right = h("div", { class: "stack", style: "min-width:0" });
+    v.append(h("div", { class: "grid2 wide-left" }, left, right));
+    const inner = h("div", { class: "in stack" }); left.append(inner);
+
+    const sel = (id, opts, val, onch) => { const el = h("select", { id }); for (const [k, n] of opts) el.append(h("option", { value: k }, n)); el.value = val; el.addEventListener("change", () => onch(el.value)); return el; };
+    inner.append(
+      h("div", null, h("label", { for: "d-dist", text: "District" }), sel("d-dist", S.meta.districts.map((d) => [d.id, d.name + ", " + d.state]), desk.district_id, (x) => { desk.district_id = x; run(); })),
+      h("div", { class: "form two" },
+        h("div", null, h("label", { for: "d-cur", text: "Grows now" }), sel("d-cur", S.meta.crops.map((c) => [c.id, c.name]), desk.current_crop, (x) => { desk.current_crop = x; run(); })),
+        h("div", null, h("label", { for: "d-season", text: "Season" }), sel("d-season", [["kharif", "Kharif"], ["rabi", "Rabi"]], desk.season, (x) => { desk.season = x; run(); }))));
+    const ec = h("input", { id: "d-ec", type: "number", min: "0", max: "80", step: "0.1", value: desk.soil_ec ?? "", placeholder: "District estimate" });
+    ec.addEventListener("change", () => { desk.soil_ec = ec.value === "" ? null : Number(ec.value); run(); });
+    inner.append(h("div", { class: "form two" },
+      h("div", null, h("label", { for: "d-ec", text: "Soil test EC (dS/m)" }), ec),
+      h("div", null, h("label", { for: "d-ectype", text: "Test type" }), sel("d-ectype", [["ece", "Saturated paste (ECe)"], ["ec12", "Soil Health Card (1:2)"]], desk.soil_test_type, (x) => { desk.soil_test_type = x; run(); }))),
+      h("div", { class: "form two" },
+        h("div", null, h("label", { for: "d-ws", text: "Water source" }), sel("d-ws", [["", "District default"], ["canal", "Canal"], ["borewell", "Borewell"], ["rainfed", "Rain only"]], desk.water_source || "", (x) => { desk.water_source = x || null; run(); })),
+        h("div", null, h("label", { for: "d-wec", text: "Water EC (dS/m)" }), (() => { const w = h("input", { id: "d-wec", type: "number", min: "0", max: "60", step: "0.1", value: desk.water_ec ?? "" }); w.addEventListener("change", () => { desk.water_ec = w.value === "" ? null : Number(w.value); run(); }); return w; })())));
+
+    const seg = h("div", { class: "seg", role: "group", "aria-label": "Advising for" });
+    const wts = h("div", { class: "stack", style: "gap:8px" });
+    function drawWeights() {
+      seg.replaceChildren(...Object.keys(PRESETS).map((k) => h("button", { type: "button", "aria-pressed": String(desk.preset === k), onclick: () => { desk.preset = k; desk.weights = { ...PRESETS[k] }; drawWeights(); run(); } }, k[0].toUpperCase() + k.slice(1))));
+      wts.replaceChildren(...["grows", "pays", "feeds"].map((k) => {
+        const r = h("input", { type: "range", min: "0", max: "100", value: String(desk.weights[k]), "aria-label": k + " weight" });
+        const out = h("span", { class: "num", text: desk.weights[k] + "%" });
+        r.addEventListener("input", () => (out.textContent = r.value + "%"));
+        r.addEventListener("change", () => { desk.weights[k] = Number(r.value); desk.preset = null; drawWeights(); run(); });
+        return h("div", { class: "wt" }, h("span", { text: k[0].toUpperCase() + k.slice(1) }), r, out);
+      }));
+    }
+    drawWeights();
+    inner.append(h("div", null, h("label", { text: "Advising for" }), seg), wts);
+
+    const whatIf = [["salt_change", "Soil salt change (dS/m)", -4, 8, 0.5], ["rain_change_pct", "Rain change (%)", -60, 60, 5], ["price_change_pct", "Price change (%)", -40, 40, 5], ["cost_change_pct", "Cost change (%)", -30, 50, 5]];
+    const wiBox = h("div", { class: "stack", style: "gap:8px" }, h("h3", { text: "What-if simulator" }));
+    for (const [k, lab, mn, mx, st] of whatIf) {
+      const r = h("input", { type: "range", min: String(mn), max: String(mx), step: String(st), value: String(desk[k]), "aria-label": lab });
+      const out = h("span", { class: "num", text: (desk[k] > 0 ? "+" : "") + desk[k] });
+      r.addEventListener("input", () => (out.textContent = (Number(r.value) > 0 ? "+" : "") + r.value));
+      r.addEventListener("change", () => { desk[k] = Number(r.value); run(); });
+      wiBox.append(h("div", null, h("div", { class: "note", text: lab }), h("div", { class: "slider" }, r, out)));
+    }
+    wiBox.append(h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { for (const [k] of whatIf) desk[k] = 0; route(); } }, "Reset what-if"));
+    inner.append(wiBox);
+
+    const chartBox = h("div", { class: "chart wide" }); const tableBox = h("div", { class: "tbl" }); const detail = h("div", { class: "stack" });
+    const salBox = h("div", { class: "disc" });
+    right.append(salBox, chartBox, tableBox, detail);
+
+    let seq = 0;
+    async function run() {
+      const my = ++seq;
+      chartBox.style.opacity = ".5";
+      const body = { ...desk }; delete body.preset; delete body.selected;
+      let res;
+      try { res = await api("/api/desk/evaluate", { method: "POST", body }); } catch (e) { salBox.textContent = e.message; return; }
+      if (my !== seq) return;
+      chartBox.style.opacity = "1";
+      const sal = res.salinity;
+      salBox.replaceChildren(h("b", { text: "Soil salinity used: " + sal.ece + " dS/m ± " + sal.sd }), " · " + sal.source + " · confidence " + sal.confidence + (sal.notes.length ? " · " + sal.notes.join(" ") : ""));
+      const shown = res.crops.filter((c) => c.in_season);
+      chartBox.replaceChildren(rangeChart(shown));
+      const tb = h("tbody");
+      for (const c of shown) {
+        const p = c.profit_acre;
+        tb.append(h("tr", { class: c.is_current ? "cur" : null, style: "cursor:pointer", tabindex: "0", onclick: () => { desk.selected = c.id; showDetail(res, c); }, onkeydown: (e) => { if (e.key === "Enter") { desk.selected = c.id; showDetail(res, c); } } },
+          h("td", { class: "num", text: c.rank }), h("td", null, h("b", { text: c.name }), c.grown_here ? null : h("div", { class: "note", text: "rarely grown in this state" })),
+          h("td", { class: "r num", text: c.yield_kept_pct + "%" }), h("td", { class: "r num", text: c.water_ok_pct + "%" }),
+          h("td", { class: "r num", text: inr(p.p50) }), h("td", { class: "r num", text: p.loss_prob === null ? "–" : Math.round(p.loss_prob * 100) + "%" }),
+          h("td", { class: "r num", text: p.better_than_now === null ? "–" : p.better_than_now + "/10" }),
+          h("td", { class: "num", text: c.nutrition.protein ? c.nutrition.protein + " people" : "–" }),
+          h("td", null, h("span", { class: "lbl " + c.label, text: c.label.replace("_", " ") })), h("td", null, h("span", { class: "conf " + c.confidence, text: c.confidence })),
+          h("td", { class: "r num", text: c.score })));
+      }
+      tableBox.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["#", "Crop", "Yield kept", "Water met", "Typical profit/acre", "Loss chance", "Better than now", "Protein for", "Label", "Confidence", "Score"].map((x, i) => h("th", { class: i >= 2 && i <= 6 || i === 10 ? "r" : null, text: x })))), tb));
+      const sel = shown.find((c) => c.id === desk.selected) || shown[0];
+      showDetail(res, sel);
+    }
+
+    async function showDetail(res, c) {
+      detail.replaceChildren();
+      const bars = h("div", { class: "chart" }, factorChart(c.explain));
+      const conf = h("ul", null, c.confidence_reasons.map((r) => h("li", { text: r.factor + ": " + r.level + " (" + r.detail + ")" })));
+      const sens = h("div", { class: "chart" }, h("div", { class: "note", text: "Working out which input matters most…" }));
+      detail.append(h("div", { class: "panel" }, h("h3", null, h("span", { text: c.name + ": why this ranking" }), h("span", { class: "lbl " + c.label, text: c.label.replace("_", " ") })),
+        h("div", { class: "in stack" }, bars,
+          h("div", null, h("b", { text: "Reasons" }), h("ul", null, c.reasons.map((r) => h("li", { text: r })))),
+          c.cautions.length ? h("div", null, h("b", { text: "Cautions" }), h("ul", null, c.cautions.map((r) => h("li", { text: r })))) : null,
+          h("div", null, h("b", { text: "Confidence: " + c.confidence }), conf),
+          c.notes.length ? h("div", { class: "note", text: c.notes.join(" ") }) : null,
+          h("div", null, h("b", { text: "Which input changes the profit most" }), sens))));
+      if (c.profit_acre.p50 !== null) {
+        try {
+          const body = { ...desk, crop_id: c.id }; delete body.preset; delete body.selected;
+          const rows = await api("/api/desk/sensitivity", { method: "POST", body });
+          sens.replaceChildren(tornado(rows, c.profit_acre.p50));
+        } catch (e) { sens.replaceChildren(e.message); }
+      } else sens.replaceChildren(h("div", { class: "note", text: "No price data for this crop." }));
+      mixAndPlan(res);
+    }
+
+    async function mixAndPlan(res) {
+      if (detail.querySelector("[data-mix]")) return;
+      const priced = res.crops.filter((c) => c.in_season && c.profit_acre.p50 !== null);
+      const a = h("select", { id: "mix-a" }), b = h("select", { id: "mix-b" });
+      for (const c of priced) { a.append(h("option", { value: c.id }, c.name)); b.append(h("option", { value: c.id }, c.name)); }
+      a.value = priced.find((c) => c.label === "SAFE")?.id || priced[0]?.id; b.value = priced.find((c) => c.id !== a.value && c.profit_acre.p90 > 0)?.id || priced[1]?.id;
+      const share = h("input", { type: "range", min: "0", max: "100", step: "10", value: "60", "aria-label": "Share of first crop" });
+      const shareOut = h("span", { class: "num", text: "60%" }); share.addEventListener("input", () => (shareOut.textContent = share.value + "%"));
+      const out = h("div", { class: "stats3" });
+      async function mix() {
+        try {
+          const body = { ...desk, crop_a: a.value, crop_b: b.value, share_a: Number(share.value) / 100 }; delete body.preset; delete body.selected;
+          const r = await api("/api/desk/mix", { method: "POST", body });
+          const card = (title, st, hl) => h("div", { class: "stat", style: hl ? "border-color:var(--green);background:var(--green-l)" : null }, h("span", { class: "note", text: title }), h("b", { class: "num", text: Math.round(st.loss_prob * 100) + "% loss chance" }), h("span", { class: "num", text: inr(st.p10) + " to " + inr(st.p90) }));
+          out.replaceChildren(card(a.selectedOptions[0].text + " alone", r.only_a), card(b.selectedOptions[0].text + " alone", r.only_b), card(share.value + " / " + (100 - share.value) + " mix", r.mix, true));
+        } catch (e) { out.replaceChildren(e.message); }
+      }
+      [a, b, share].forEach((el) => el.addEventListener("change", mix));
+      const plan = h("div", { class: "tbl" });
+      const years = h("select", { id: "plan-years" }, h("option", { value: "1" }, "1 year"), h("option", { value: "2" }, "2 years"), h("option", { value: "3", selected: true }, "3 years"));
+      async function planRun() {
+        try {
+          const body = { ...desk, years: Number(years.value) }; delete body.preset; delete body.selected;
+          const rows = await api("/api/desk/plan", { method: "POST", body });
+          plan.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Kharif", "Rabi", "Total profit (typical)", "Total (bad years)", "Loss year chance", "Protein for"].map((x) => h("th", { text: x })))),
+            h("tbody", null, rows.map((p) => h("tr", null, h("td", { text: p.kharif_name }), h("td", { text: p.rabi_name || "Fallow" }), h("td", { class: "num", text: inr(p.total_p50) }), h("td", { class: "num", text: inr(p.total_p10) }), h("td", { class: "num", text: Math.round(p.loss_year_prob * 100) + "%" }), h("td", { class: "num", text: p.protein_people_per_year + " people/yr" }))))));
+        } catch (e) { plan.replaceChildren(e.message); }
+      }
+      years.addEventListener("change", planRun);
+      detail.append(h("div", { class: "panel", "data-mix": "1" }, h("h3", { text: "Crop mix check" }), h("div", { class: "in stack" },
+        h("div", { class: "form two" }, h("div", null, h("label", { for: "mix-a", text: "First crop" }), a), h("div", null, h("label", { for: "mix-b", text: "Second crop" }), b)),
+        h("div", null, h("div", { class: "note", text: "Share of first crop" }), h("div", { class: "slider" }, share, shareOut)), out,
+        h("div", { class: "note", text: "The same 1,000 seasons are used for each option, so the comparison is fair." }))));
+      detail.append(h("div", { class: "panel" }, h("h3", null, h("span", { text: "Multi-year crop plan" }), years), h("div", { class: "in stack" }, plan,
+        h("div", { class: "note", text: "Soil salinity is kept at today's level. Year-to-year salt change is not modelled because the data is not strong enough." }))));
+      mix(); planRun();
+    }
+    await run();
+  };
+
+  function rangeChart(crops) {
+    const priced = crops.filter((c) => c.profit_acre.p50 !== null);
+    const W = 760, rowH = 34, top = 30, left = 200, right = 20, H = top + crops.length * rowH + 40;
+    const lo = Math.min(-20000, ...priced.map((c) => c.profit_acre.p10)), hi = Math.max(40000, ...priced.map((c) => c.profit_acre.p90));
+    const step = 10000 * Math.ceil((hi - lo) / 60000);
+    const mn = Math.floor(lo / step) * step, mx = Math.ceil(hi / step) * step;
+    const X = (v) => left + (v - mn) / (mx - mn) * (W - left - right);
+    const col = { SAFE: "#1E7B3A", OKAY: "#9A6200", RISKY: "#B23A26", NO_DATA: "#5B6770" };
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Profit range per crop over 1,000 simulated seasons" });
+    g.append(s("text", { x: left, y: 14, "font-size": "12", fill: "#56616A" }, "Profit per acre over 1,000 seasons. Bar: 10th to 90th percentile. Circle: typical. Left of the dark line is a loss."));
+    for (let v = mn; v <= mx; v += step) {
+      g.append(s("line", { x1: X(v), x2: X(v), y1: top - 6, y2: top + crops.length * rowH, stroke: v === 0 ? "#56616A" : "#D5DCD8", "stroke-width": v === 0 ? 1.5 : 1, "stroke-dasharray": v === 0 ? "" : "3 3" }));
+      g.append(s("text", { x: X(v), y: top + crops.length * rowH + 16, "font-size": "11", "text-anchor": "middle", fill: "#56616A" }, inrK(v)));
+    }
+    crops.forEach((c, i) => {
+      const y = top + i * rowH + rowH / 2;
+      g.append(s("text", { x: left - 10, y: y + 4, "font-size": "13", "text-anchor": "end", fill: "#1C2526", "font-weight": c.is_current ? 700 : 500 }, c.name.split(" (")[0] + (c.is_current ? " (now)" : "")));
+      const p = c.profit_acre;
+      if (p.p50 === null) { g.append(s("text", { x: X(0) + 6, y: y + 4, "font-size": "12", fill: "#5B6770" }, "no price data")); return; }
+      const colr = col[c.label];
+      g.append(s("rect", { x: X(p.p10), y: y - 7, width: Math.max(3, X(p.p90) - X(p.p10)), height: 14, rx: 7, fill: colr }));
+      g.append(s("circle", { cx: X(p.p50), cy: y, r: 7, fill: "#fff", stroke: colr, "stroke-width": 2.5 }));
+    });
+    return g;
+  }
+  function factorChart(bars) {
+    const W = 640, rowH = 30, left = 170, mid = left + (W - left) / 2, H = bars.length * rowH + 10;
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "How each factor pushed this crop up or down" });
+    g.append(s("line", { x1: mid, x2: mid, y1: 0, y2: H, stroke: "#56616A" }));
+    bars.forEach((b, i) => {
+      const y = i * rowH + 6, w = Math.abs(b.impact) / 100 * (W - left) / 2;
+      g.append(s("text", { x: left - 8, y: y + 14, "font-size": "13", "text-anchor": "end", fill: "#1C2526" }, b.factor));
+      g.append(s("rect", { x: b.impact >= 0 ? mid : mid - w, y, width: Math.max(2, w), height: 18, rx: 3, fill: b.impact >= 0 ? "#1E7B3A" : "#B23A26" }, s("title", null, b.text)));
+    });
+    return g;
+  }
+  function tornado(rows, base) {
+    const valid = rows.filter((r) => r.delta !== null);
+    const W = 640, rowH = 28, left = 160, mid = left + (W - left) / 2, H = valid.length * rowH + 24;
+    const maxd = Math.max(1000, ...valid.map((r) => Math.abs(r.delta)));
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Change in typical profit for each input change" });
+    g.append(s("line", { x1: mid, x2: mid, y1: 0, y2: H - 18, stroke: "#56616A" }));
+    valid.forEach((r, i) => {
+      const y = i * rowH + 4, w = Math.abs(r.delta) / maxd * (W - left) / 2 * 0.9;
+      g.append(s("text", { x: left - 8, y: y + 14, "font-size": "13", "text-anchor": "end", fill: "#1C2526" }, r.change));
+      g.append(s("rect", { x: r.delta >= 0 ? mid : mid - w, y, width: Math.max(2, w), height: 18, rx: 3, fill: r.delta >= 0 ? "#1E7B3A" : "#B23A26" }));
+      g.append(s("text", { x: r.delta >= 0 ? mid + w + 4 : mid - w - 4, y: y + 14, "font-size": "12", "text-anchor": r.delta >= 0 ? "start" : "end", fill: "#1C2526" }, (r.delta > 0 ? "+" : "") + inr(r.delta)));
+    });
+    g.append(s("text", { x: mid, y: H - 4, "font-size": "11", "text-anchor": "middle", fill: "#56616A" }, "Typical profit now " + inr(base) + " per acre"));
+    return g;
+  }
+
+  // ---------------------------------------------------------------- officer inbox
+  ROUTES.inbox = async (v) => {
+    needUser(["officer", "admin"]);
+    let status = "open";
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Farmer questions" }), h("span", { class: "note", text: S.user.district_id ? districtById(S.user.district_id).name : "All districts" })));
+    const tabs = h("div", { class: "tabs", role: "tablist" });
+    const list = h("div", { class: "stack" }); const pane = h("div", { class: "stack" });
+    v.append(tabs, h("div", { class: "grid2 wide-left" }, list, pane));
+    function drawTabs() {
+      tabs.replaceChildren(...[["open", "Open"], ["answered", "Answered"], ["closed", "Closed"], ["all", "All"]].map(([k, n]) =>
+        h("button", { type: "button", role: "tab", "aria-selected": String(status === k), onclick: () => { status = k; drawTabs(); load(); } }, n)));
+    }
+    async function load() {
+      list.replaceChildren(h("div", { class: "note", text: "Loading…" }));
+      const rows = await api("/api/officer/questions?status=" + status);
+      list.replaceChildren();
+      if (!rows.length) list.append(h("div", { class: "disc", text: "No questions here." }));
+      for (const q of rows) {
+        const item = h("button", { type: "button", class: "q-item", style: "text-align:left;cursor:pointer", onclick: () => { list.querySelectorAll(".q-item").forEach((x) => x.classList.remove("sel")); item.classList.add("sel"); open(q.id); } },
+          h("div", { class: "row" }, h("b", { text: q.ref_code }), h("span", { class: "badge " + q.status, text: q.status }), h("span", { class: "badge", text: LANG_NAMES[q.language] || q.language }), q.from_voice ? h("span", { class: "badge", text: "voice" }) : null),
+          h("div", { text: q.question_text.length > 140 ? q.question_text.slice(0, 140) + "…" : q.question_text }),
+          h("div", { class: "note", text: fmtDate(q.created_at) + " · " + q.phone_masked + (q.reply_count ? " · " + q.reply_count + " reply" : "") }));
+        list.append(item);
+      }
+    }
+    async function open(id) {
+      pane.replaceChildren(h("div", { class: "note", text: "Loading…" }));
+      const q = await api("/api/officer/questions/" + id);
+      const phoneBox = h("span", { text: q.phone_masked });
+      const showPhone = h("button", { class: "btn btn-o btn-s", type: "button" }, "Show number to call");
+      showPhone.addEventListener("click", async () => { try { const r = await api(`/api/officer/questions/${id}/phone`, { method: "POST" }); phoneBox.textContent = r.phone; showPhone.remove(); } catch (e) { toast(e.message); } });
+      const listen = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), "Listen");
+      listen.addEventListener("click", async () => {
+        const keep = S.lang; S.lang = q.language;
+        try { listen.disabled = true; const u = await prepareAudio(q.question, true); new Audio(u).play(); } catch (e) { toast("Voice is not available right now."); } finally { S.lang = keep; listen.disabled = false; }
+      });
+      const reply = h("textarea", { id: "reply", maxlength: "1500", placeholder: "Write a short, clear reply. The farmer can hear it read aloud in " + (LANG_NAMES[q.language] || "their language") + "." });
+      const err = h("div", { class: "err", role: "alert" });
+      const send = h("button", { class: "btn btn-p", type: "button" }, "Send reply");
+      send.addEventListener("click", async () => {
+        err.textContent = ""; if (reply.value.trim().length < 2) { err.textContent = "Write a reply first."; return; }
+        send.disabled = true;
+        try { await api(`/api/officer/questions/${id}/reply`, { method: "POST", body: { reply: reply.value } }); toast("Reply sent"); load(); open(id); } catch (e) { err.textContent = e.message; send.disabled = false; }
+      });
+      const close = h("button", { class: "btn btn-o", type: "button" }, "Close question");
+      close.addEventListener("click", async () => { try { await api(`/api/officer/questions/${id}/close`, { method: "POST" }); toast("Closed"); load(); pane.replaceChildren(); } catch (e) { toast(e.message); } });
+      const ctx = q.context || {};
+      pane.replaceChildren(h("div", { class: "panel" }, h("h3", null, h("span", { text: q.ref_code }), h("span", { class: "badge " + q.status, text: q.status })),
+        h("div", { class: "in stack" },
+          h("div", { style: "font-size:18px", text: q.question }),
+          h("div", { class: "row" }, listen, h("span", { class: "note", text: (LANG_NAMES[q.language] || q.language) + (q.from_voice ? " · spoken" : "") + " · " + fmtDate(q.created_at) })),
+          h("div", { class: "row" }, h("b", { text: "Phone:" }), phoneBox, showPhone),
+          ctx.crop ? h("div", { class: "note", text: "Context: grows " + ctx.crop + (ctx.season ? ", " + ctx.season + " season" : "") }) : null,
+          q.replies.length ? h("div", { class: "stack" }, q.replies.map((r) => h("div", { class: "ok-box" }, h("b", { text: r.display_name }), h("div", { text: r.reply_text }), h("div", { class: "note", text: fmtDate(r.created_at) })))) : null,
+          q.status !== "closed" ? h("div", { class: "stack" }, h("label", { for: "reply", text: "Your reply" }), reply, err, h("div", { class: "row" }, send, close)) : null,
+          h("div", { class: "note", text: "Viewing the full number is recorded in the audit log." }))));
+    }
+    drawTabs(); await load();
+  };
+
+  // ---------------------------------------------------------------- officer tools: advisories, visits, feedback
+  ROUTES.tools = async (v) => {
+    needUser(["officer", "planner", "admin"]);
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Notices, visits and feedback" })));
+    const advList = h("div", { class: "stack" }), visList = h("div", { class: "tbl" }), fbList = h("div", { class: "tbl" });
+    // advisories
+    const dSel = h("select", { id: "a-dist" }); for (const d of S.meta.districts) if (S.user.role !== "officer" || d.id === S.user.district_id) dSel.append(h("option", { value: d.id }, d.name));
+    const title = h("input", { id: "a-title", type: "text", maxlength: "120" }), body = h("textarea", { id: "a-body", maxlength: "1000" });
+    const days = h("input", { id: "a-days", type: "number", min: "1", max: "180", value: "30" });
+    const aErr = h("div", { class: "err", role: "alert" });
+    const aForm = h("form", { class: "form", novalidate: true },
+      h("div", { class: "form two" }, h("div", null, h("label", { for: "a-dist", text: "District" }), dSel), h("div", null, h("label", { for: "a-days", text: "Show for (days)" }), days)),
+      h("div", null, h("label", { for: "a-title", text: "Title" }), title), h("div", null, h("label", { for: "a-body", text: "Notice" }), body), aErr,
+      h("div", null, h("button", { class: "btn btn-p", type: "submit" }, "Publish notice")));
+    aForm.addEventListener("submit", async (e) => {
+      e.preventDefault(); aErr.textContent = "";
+      try { await api("/api/officer/advisories", { method: "POST", body: { district_id: dSel.value, title: title.value, body: body.value, days_valid: Number(days.value) } }); title.value = ""; body.value = ""; toast("Notice published"); loadAdv(); }
+      catch (ex) { aErr.textContent = ex.message; }
+    });
+    async function loadAdv() {
+      const rows = await api("/api/officer/advisories");
+      advList.replaceChildren(...(rows.length ? rows.map((r) => h("div", { class: "q-item" }, h("div", { class: "row" }, h("b", { text: r.title }), h("span", { class: "badge", text: districtById(r.district_id).name }), h("span", { class: "badge", text: r.active && r.expires_at > Date.now() / 1000 ? "live" : "ended" })),
+        h("div", { text: r.body }), r.active ? h("div", null, h("button", { class: "btn btn-r btn-s", type: "button", onclick: async () => { try { await api(`/api/officer/advisories/${r.id}/remove`, { method: "POST" }); loadAdv(); } catch (e) { toast(e.message); } } }, "Remove")) : null)) : [h("div", { class: "note", text: "No notices yet." })]));
+    }
+    // visits
+    const village = h("input", { id: "v-village", type: "text", maxlength: "80" });
+    const vCrop = h("select", { id: "v-crop" }); for (const c of S.meta.crops) vCrop.append(h("option", { value: c.id }, c.name));
+    const vCount = h("input", { id: "v-count", type: "number", min: "1", max: "500", value: "1" });
+    const vDate = h("input", { id: "v-date", type: "date", value: new Date().toISOString().slice(0, 10) });
+    const vNotes = h("input", { id: "v-notes", type: "text", maxlength: "500" });
+    const vErr = h("div", { class: "err", role: "alert" });
+    const vForm = h("form", { class: "form", novalidate: true },
+      h("div", { class: "form two" }, h("div", null, h("label", { for: "v-village", text: "Village" }), village), h("div", null, h("label", { for: "v-date", text: "Date" }), vDate),
+        h("div", null, h("label", { for: "v-crop", text: "Crop advised" }), vCrop), h("div", null, h("label", { for: "v-count", text: "Farmers met" }), vCount)),
+      h("div", null, h("label", { for: "v-notes", text: "Notes" }), vNotes), vErr, h("div", null, h("button", { class: "btn btn-p", type: "submit" }, "Log visit")));
+    vForm.addEventListener("submit", async (e) => {
+      e.preventDefault(); vErr.textContent = "";
+      try { await api("/api/officer/visits", { method: "POST", body: { village: village.value, crop_advised: vCrop.value, farmers_count: Number(vCount.value), notes: vNotes.value || null, visit_date: vDate.value } }); village.value = ""; vNotes.value = ""; toast("Visit logged"); loadVis(); }
+      catch (ex) { vErr.textContent = ex.message; }
+    });
+    async function loadVis() {
+      const rows = await api("/api/officer/visits");
+      visList.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Date", "District", "Village", "Crop advised", "Farmers", "Notes"].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.length ? rows.map((r) => h("tr", null, h("td", { text: r.visit_date }), h("td", { text: districtById(r.district_id).name }), h("td", { text: r.village }), h("td", { text: r.crop_advised }), h("td", { class: "num", text: r.farmers_count }), h("td", { text: r.notes || "" }))) : h("tr", null, h("td", { colspan: "6", text: "No visits logged yet." })))));
+    }
+    async function loadFb() {
+      const rows = await api("/api/officer/feedback");
+      fbList.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Reported", "District", "Crop", "Season", "Actual q/acre", "Predicted q/acre", "Problems", "Status", ""].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.length ? rows.map((r) => h("tr", null, h("td", { text: fmtDate(r.created_at) }), h("td", { text: districtById(r.district_id).name }), h("td", { text: r.crop_id }), h("td", { text: r.season + " " + r.year }),
+          h("td", { class: "num", text: r.yield_q_acre ?? "–" }), h("td", { class: "num", text: r.predicted_q_acre ?? "–" }), h("td", { text: (r.problems || "").replace(/_/g, " ").replace(/,/g, ", ") }), h("td", null, h("span", { class: "badge", text: r.status })),
+          h("td", null, S.user.role === "officer" && r.status === "reported" ? h("span", { class: "row" },
+            h("button", { class: "btn btn-p btn-s", type: "button", onclick: async () => { try { await api(`/api/officer/feedback/${r.id}/verify`, { method: "POST", body: { status: "verified" } }); loadFb(); } catch (e) { toast(e.message); } } }, "Verify"),
+            h("button", { class: "btn btn-r btn-s", type: "button", onclick: async () => { try { await api(`/api/officer/feedback/${r.id}/verify`, { method: "POST", body: { status: "rejected" } }); loadFb(); } catch (e) { toast(e.message); } } }, "Reject")) : null))) :
+          h("tr", null, h("td", { colspan: "9", text: "No harvest reports yet. Farmers can report from the Report harvest page." })))));
+    }
+    v.append(h("div", { class: "stack" },
+      h("div", { class: "panel" }, h("h3", { text: "District notices (shown to farmers, can be heard aloud)" }), h("div", { class: "in stack" }, aForm, advList)),
+      S.user.role === "officer" ? h("div", { class: "panel" }, h("h3", { text: "Field visit log" }), h("div", { class: "in stack" }, vForm, visList)) : h("div", { class: "panel" }, h("h3", { text: "Field visits" }), h("div", { class: "in" }, visList)),
+      h("div", { class: "panel" }, h("h3", { text: "Harvest reports from farmers (ground validation)" }), h("div", { class: "in" }, fbList))));
+    await Promise.all([loadAdv(), loadVis(), loadFb()]);
+  };
+
+  // ---------------------------------------------------------------- planner
+  ROUTES.planner = async (v) => {
+    needUser(["planner", "admin"]);
+    let season = S.meta.season_now;
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "District planner" })));
+    const segBox = h("div", { class: "seg", style: "max-width:320px" });
+    const mapEl = h("div", { id: "map", role: "region", "aria-label": "Map of demo districts" });
+    const legend = h("div", { class: "legend" }, h("span", null, h("i", { style: "background:#1E7B3A" }), "Best crop is safe"), h("span", null, h("i", { style: "background:#9A6200" }), "Okay"), h("span", null, h("i", { style: "background:#B23A26" }), "Risky"), h("span", { text: "Circle size: estimated soil salinity" }));
+    const table = h("div", { class: "tbl" }), conf = h("div", { class: "tbl" }), act = h("div", { class: "tbl" }), val = h("div", { class: "tbl" });
+    const seedOut = h("div", { class: "note" });
+    const seedCrop = h("select", { id: "sd-crop" }); for (const c of S.meta.crops) seedCrop.append(h("option", { value: c.id }, c.name));
+    const seedArea = h("input", { id: "sd-area", type: "number", min: "1", max: "1000000", value: "1000" });
+    const seedBtn = h("button", { class: "btn btn-o btn-s", type: "button" }, "Work out seed need");
+    seedBtn.addEventListener("click", async () => { try { const r = await api(`/api/planner/seed-demand?crop_id=${encodeURIComponent(seedCrop.value)}&area_ha=${Number(seedArea.value)}`); seedOut.textContent = r.seed_tonnes === null ? "No seed rate data for this crop." : `${r.seed_tonnes} tonnes of seed for ${r.area_ha} ha (at ${r.seed_rate_kg_ha} kg/ha, typical ICAR seed rate).`; } catch (e) { seedOut.textContent = e.message; } });
+    v.append(h("div", { class: "stack" }, h("div", { class: "row" }, h("b", { text: "Season" }), segBox), mapEl, legend,
+      h("div", { class: "panel" }, h("h3", { text: "Best crop to promote, income gain and seed need" }), h("div", { class: "in" }, table)),
+      h("div", { class: "panel" }, h("h3", { text: "Confidence and where to test soil first" }), h("div", { class: "in stack" }, conf, h("div", { class: "note", text: "Priority = salinity spread ÷ salinity estimate. Wide spread means the district average hides very different fields." }))),
+      h("div", { class: "grid2" },
+        h("div", { class: "panel" }, h("h3", { text: "Seed demand" }), h("div", { class: "in stack" }, h("div", null, h("label", { for: "sd-crop", text: "Crop" }), seedCrop), h("div", null, h("label", { for: "sd-area", text: "Area (ha)" }), seedArea), seedBtn, seedOut)),
+        h("div", { class: "panel" }, h("h3", { text: "Farmer contact activity" }), h("div", { class: "in" }, act))),
+      h("div", { class: "panel" }, h("h3", { text: "Predicted vs actual harvest (verified farmer reports)" }), h("div", { class: "in" }, val))));
+    let map = null, layer = null;
+    if (window.L) {
+      map = L.map(mapEl, { scrollWheelZoom: false }).setView([18.5, 80], 5);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 10, attribution: "© OpenStreetMap contributors" }).addTo(map);
+    }
+    async function load() {
+      segBox.replaceChildren(...[["kharif", "Kharif"], ["rabi", "Rabi"]].map(([k, n]) => h("button", { type: "button", "aria-pressed": String(season === k), onclick: () => { season = k; load(); } }, n)));
+      const rows = await api("/api/planner/summary?season=" + season);
+      const col = { SAFE: "#1E7B3A", OKAY: "#9A6200", RISKY: "#B23A26" };
+      if (map) {
+        if (layer) layer.remove();
+        layer = L.layerGroup().addTo(map);
+        for (const r of rows) {
+          const m = L.circleMarker([r.lat, r.lon], { radius: 8 + r.salinity_ece * 1.6, color: col[r.best_label] || "#5B6770", weight: 2, fillOpacity: 0.35 }).addTo(layer);
+          const pop = h("div", null, h("b", { text: r.name }), h("div", { text: "Best crop: " + (r.best_name || "none") + " (" + (r.best_label || "-") + ")" }), h("div", { text: "Salinity about " + r.salinity_ece + " ± " + r.salinity_sd + " dS/m" }), h("div", { text: "Gain over rice: " + (r.gain_vs_rice_per_acre === null ? "–" : inr(r.gain_vs_rice_per_acre) + " per acre") }));
+          m.bindPopup(pop); m.bindTooltip(r.name);
+        }
+      }
+      table.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["District", "Main cause", "Best crop", "Label", "Typical profit/acre", "Gain over rice/acre", "Income gain per 1,000 ha", "Seed per 1,000 ha"].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.map((r) => h("tr", null, h("td", null, h("b", { text: r.name }), h("div", { class: "note", text: r.state })), h("td", { text: r.cause }), h("td", { text: r.best_name || "–" }), h("td", null, r.best_label ? h("span", { class: "lbl " + r.best_label, text: r.best_label }) : "–"),
+          h("td", { class: "num", text: inr(r.best_p50) }), h("td", { class: "num", text: r.gain_vs_rice_per_acre === null ? "–" : inr(r.gain_vs_rice_per_acre) }), h("td", { class: "num", text: r.income_gain_lakh_per_1000_ha === null ? "–" : "₹" + r.income_gain_lakh_per_1000_ha + " lakh" }), h("td", { class: "num", text: r.seed_tonnes_per_1000_ha === null ? "–" : r.seed_tonnes_per_1000_ha + " t" }))))));
+      const byPrio = rows.slice().sort((a, b) => a.soil_test_rank - b.soil_test_rank);
+      conf.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Soil test priority", "District", "Salinity estimate (dS/m)", "Data confidence", "Why"].map((x) => h("th", { text: x })))),
+        h("tbody", null, byPrio.map((r) => h("tr", null, h("td", { class: "num", text: "#" + r.soil_test_rank }), h("td", { text: r.name }), h("td", { class: "num", text: r.salinity_ece + " ± " + r.salinity_sd }), h("td", null, h("span", { class: "conf " + (r.salinity_confidence === "high" ? "High" : r.salinity_confidence === "medium" ? "Medium" : "Low"), text: r.salinity_confidence })), h("td", { text: districtById(r.district).salinity.note }))))));
+      try {
+        const a = await api("/api/planner/activity");
+        act.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["District", "Questions", "Open", "Visits", "Farmers met"].map((x) => h("th", { text: x })))), h("tbody", null, a.map((r) => h("tr", null, h("td", { text: districtById(r.district_id).name }), h("td", { class: "num", text: r.questions || 0 }), h("td", { class: "num", text: r.open || 0 }), h("td", { class: "num", text: r.visits || 0 }), h("td", { class: "num", text: r.farmers || 0 }))))));
+        const vr = await api("/api/planner/validation");
+        val.replaceChildren(vr.length ? h("table", null, h("thead", null, h("tr", null, ["District", "Crop", "Reports", "Actual q/acre", "Predicted q/acre", "Error"].map((x) => h("th", { text: x })))), h("tbody", null, vr.map((r) => h("tr", null, h("td", { text: districtById(r.district_id).name }), h("td", { text: r.crop_id }), h("td", { class: "num", text: r.reports }), h("td", { class: "num", text: r.actual.toFixed(1) }), h("td", { class: "num", text: r.predicted ? r.predicted.toFixed(1) : "–" }), h("td", { class: "num", text: r.error_pct === undefined ? "–" : r.error_pct + "%" })))))
+          : h("div", { class: "note", text: "No verified harvest reports yet. When officers verify farmer reports, predicted and actual harvests are compared here." }));
+      } catch (e) { /* planner-only sections */ }
+    }
+    await load();
+    setTimeout(() => map && map.invalidateSize(), 50);
+  };
+
+  // ---------------------------------------------------------------- nutrition
+  ROUTES.nutrition = async (v) => {
+    needUser(["nutrition", "planner", "admin"]);
+    let district = "krishna", season = S.meta.season_now;
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Nutrition and livelihood" })));
+    const dSel = h("select", { id: "nu-d" }); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, d.name + ", " + d.state));
+    const sSel = h("select", { id: "nu-s" }, h("option", { value: "kharif" }, "Kharif"), h("option", { value: "rabi" }, "Rabi")); sSel.value = season;
+    const chart = h("div", { class: "chart" }), table = h("div", { class: "tbl" });
+    v.append(h("div", { class: "form two", style: "max-width:640px" }, h("div", null, h("label", { for: "nu-d", text: "District" }), dSel), h("div", null, h("label", { for: "nu-s", text: "Season" }), sSel)),
+      h("div", { class: "stack", style: "margin-top:14px" }, chart, table,
+        h("div", { class: "panel" }, h("h3", { text: "Group livelihood options for self-help groups" }), h("div", { class: "in stack" },
+          h("div", null, h("b", { text: "Seaweed with shrimp in brackish ponds. " }), "ICAR-CIBA harvested about 1.2 t of seaweed from a 0.1 ha pond with shrimp survival above 95%. In Tamil Nadu, Kappaphycus seaweed is mostly farmed by women's groups."),
+          h("div", null, h("b", { text: "Risk to plan for: " }), "Kappaphycus prices rose from about ₹4 to ₹35 per kg, then ice-ice disease in 2013 to 2014 wiped out most crops and farmer numbers fell from about 2,000 to 200 to 300. Groups should start small, insure, and secure more than one buyer."),
+          h("div", null, h("b", { text: "Salicornia. " }), "CSIR-CSMCRI reports about 41 t fresh biomass per hectare on saline land, but there is no public market price; sell only through a contract buyer.")))),
+      h("div", { class: "note", style: "margin-top:10px", text: "People fed per acre per year, using ICMR-NIN 2020 daily needs: protein 0.83 g per kg body weight (60 kg adult), iron 19 mg, zinc 17 mg. Nutrient values from IFCT 2017." }));
+    async function load() {
+      district = dSel.value; season = sSel.value;
+      const rows = await api(`/api/nutrition/view?district_id=${district}&season=${season}`);
+      chart.replaceChildren(nutriChart(rows));
+      table.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Crop", "Label", "Protein for", "Iron for", "Zinc for", "Energy for", "Typical profit/acre"].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.map((r) => h("tr", null, h("td", null, h("b", { text: r.name }), r.grown_here ? null : h("div", { class: "note", text: "rarely grown here" })), h("td", null, h("span", { class: "lbl " + r.label, text: r.label.replace("_", " ") })),
+          ...["protein_people", "iron_people", "zinc_people", "energy_people"].map((k) => h("td", { class: "num", text: r[k] === null ? "no data" : r[k] + " people" })), h("td", { class: "num", text: inr(r.profit_p50) }))))));
+    }
+    dSel.addEventListener("change", load); sSel.addEventListener("change", load);
+    await load();
+  };
+  function nutriChart(rows) {
+    const food = rows.filter((r) => r.protein_people || r.iron_people);
+    const W = 680, rowH = 30, left = 200, H = food.length * rowH + 40;
+    const mx = Math.max(1, ...food.map((r) => Math.max(r.protein_people || 0, r.iron_people || 0)));
+    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "People whose yearly protein and iron needs one acre can meet" });
+    g.append(s("text", { x: left, y: 14, "font-size": "12", fill: "#56616A" }, "People per acre per year: green = protein, orange = iron"));
+    food.forEach((r, i) => {
+      const y = 26 + i * rowH; const sc = (x) => (x || 0) / mx * (W - left - 60);
+      g.append(s("text", { x: left - 8, y: y + 12, "font-size": "13", "text-anchor": "end", fill: "#1C2526" }, r.name.split(" (")[0]));
+      g.append(s("rect", { x: left, y, width: Math.max(2, sc(r.protein_people)), height: 10, rx: 2, fill: "#1E7B3A" }));
+      g.append(s("rect", { x: left, y: y + 12, width: Math.max(2, sc(r.iron_people)), height: 10, rx: 2, fill: "#C9771B" }));
+      g.append(s("text", { x: left + sc(Math.max(r.protein_people || 0, r.iron_people || 0)) + 6, y: y + 16, "font-size": "11", fill: "#56616A" }, (r.protein_people || 0) + " / " + (r.iron_people ?? "–")));
+    });
+    return g;
+  }
+
+  // ---------------------------------------------------------------- admin
+  ROUTES.admin = async (v) => {
+    needUser(["admin"]);
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Admin" })));
+    const users = h("div", { class: "tbl" }), audit = h("div", { class: "tbl" }), out = h("div");
+    const un = h("input", { id: "u-name", type: "text", maxlength: "40" }), dn = h("input", { id: "u-dn", type: "text", maxlength: "80" });
+    const role = h("select", { id: "u-role" }, ...["officer", "planner", "nutrition", "admin"].map((r) => h("option", { value: r }, r)));
+    const dist = h("select", { id: "u-dist" }, h("option", { value: "" }, "None"), ...S.meta.districts.map((d) => h("option", { value: d.id }, d.name)));
+    const err = h("div", { class: "err", role: "alert" });
+    const form = h("form", { class: "form", novalidate: true }, h("div", { class: "form two" },
+      h("div", null, h("label", { for: "u-name", text: "Username" }), un), h("div", null, h("label", { for: "u-dn", text: "Display name" }), dn),
+      h("div", null, h("label", { for: "u-role", text: "Role" }), role), h("div", null, h("label", { for: "u-dist", text: "District (officers)" }), dist)), err,
+      h("div", null, h("button", { class: "btn btn-p", type: "submit" }, "Create account")), out);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = ""; out.replaceChildren();
+      try { const r = await api("/api/admin/users", { method: "POST", body: { username: un.value, display_name: dn.value, role: role.value, district_id: dist.value || null } });
+        out.append(h("div", { class: "ok-box" }, "Temporary password (shown once): ", h("b", { class: "num", text: r.temporary_password })));
+        un.value = ""; dn.value = ""; loadUsers();
+      } catch (ex) { err.textContent = ex.message; }
+    });
+    async function loadUsers() {
+      const rows = await api("/api/admin/users");
+      users.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["User", "Name", "Role", "District", "Status", ""].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.map((u) => h("tr", null, h("td", { text: u.username }), h("td", { text: u.display_name }), h("td", { text: u.role }), h("td", { text: u.district_id ? districtById(u.district_id).name : "–" }), h("td", { text: u.active ? "active" : "disabled" }),
+          h("td", null, h("span", { class: "row" },
+            h("button", { class: "btn btn-o btn-s", type: "button", onclick: async () => { try { const r = await api(`/api/admin/users/${u.id}/reset-password`, { method: "POST" }); out.replaceChildren(h("div", { class: "ok-box" }, "New temporary password for " + u.username + ": ", h("b", { class: "num", text: r.temporary_password }))); } catch (e) { toast(e.message); } } }, "Reset password"),
+            h("button", { class: "btn btn-r btn-s", type: "button", onclick: async () => { try { await api(`/api/admin/users/${u.id}/active`, { method: "POST", body: { active: !u.active } }); loadUsers(); } catch (e) { toast(e.message); } } }, u.active ? "Disable" : "Enable"))))))));
+    }
+    async function loadAudit() {
+      const rows = await api("/api/admin/audit");
+      audit.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Time", "User", "Action", "Target", "IP"].map((x) => h("th", { text: x })))),
+        h("tbody", null, rows.map((a) => h("tr", null, h("td", { text: fmtDate(a.created_at) }), h("td", { text: a.username || "public" }), h("td", { text: a.action }), h("td", { text: a.target || "" }), h("td", { text: a.ip || "" }))))));
+    }
+    v.append(h("div", { class: "stack" }, h("div", { class: "panel" }, h("h3", { text: "Create an account" }), h("div", { class: "in" }, form)),
+      h("div", { class: "panel" }, h("h3", { text: "Accounts" }), h("div", { class: "in" }, users)),
+      h("div", { class: "panel" }, h("h3", { text: "Audit log (latest 300)" }), h("div", { class: "in" }, audit))));
+    await Promise.all([loadUsers(), loadAudit()]);
+  };
+
+  // ---------------------------------------------------------------- data and method
+  ROUTES.method = (v) => {
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Data and method" })));
+    const rows = [
+      ["Soil salinity", "District estimate from regional studies (low confidence) or the officer's soil test. Soil Health Card 1:2 values are converted to ECe (×2.2). Saline irrigation water raises soil ECe to about 1.5 × water EC (FAO 29)."],
+      ["Crop adaptability", "Yield kept = 100% − slope × (ECe − threshold) (Maas-Hoffman, FAO). Salt-tolerant rice from ICAR-CSSRI variety data; mustard from CSSRI CS 58; quinoa from published trials; Salicornia is an estimate."],
+      ["Climate and water", "NASA POWER long-term rainfall by month and district, for each district's own season months. Crop water needs from the FAO manual; paddy gets extra water for puddling and standing water. Irrigated land is assumed to meet the need."],
+      ["Market demand", "Buyer type and strength: MSP procurement, CCI, oil mills, open market or contract-only. Few buyers lower the label."],
+      ["Economic returns", "State yields and A2+FL costs from Agricultural Statistics at a Glance 2024-25, projected to 2026-27 with CACP's national cost. Prices: MSP 2026-27 and reported mandi prices. Profit is after all costs including family labour."],
+      ["Nutrition", "IFCT 2017 nutrients; people fed per acre per year using ICMR-NIN 2020 daily needs."],
+      ["Uncertainty", "1,000 simulated seasons vary salt, rain, weather and price (and price crashes for quinoa). Safe = loss in under 1 of 10 seasons; Okay = under 3 of 10; else Risky. Missing seed, few buyers or crops rarely grown in the state cap the label. Confidence comes from how strong each data source is."],
+      ["What the AI does", "Sarvam AI only turns speech into text, translates and reads aloud. Every crop, number and label comes from the engine above."],
+    ];
+    v.append(h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Check" }), h("th", { text: "How it is worked out" }))), h("tbody", null, rows.map(([a, b]) => h("tr", null, h("td", null, h("b", { text: a })), h("td", { text: b })))))));
+    const src = h("ul", { class: "stack", style: "gap:6px;padding-left:20px" });
+    for (const [k, sr] of Object.entries(S.meta.sources)) {
+      if (!sr.url) continue;
+      src.append(h("li", null, h("a", { href: sr.url, target: "_blank", rel: "noopener noreferrer", text: sr.title }), " (" + sr.year + ")"));
+    }
+    v.append(h("h2", { style: "margin-top:20px", text: "Sources" }), src,
+      h("div", { class: "disc", style: "margin-top:14px", text: "Live mandi prices from data.gov.in are used when that service responds; when it is down, prices fall back to MSP 2026-27 and reported mandi rates." }));
+  };
+
+  // ------------------------------------------------------------------ boot
+  async function boot() {
+    const ls = $("#lang-select");
+    for (const [code, name] of Object.entries(LANG_NAMES)) ls.append(h("option", { value: code }, name));
+    ls.addEventListener("change", () => { setLang(ls.value); S.f.audioCache = {}; route(); });
+    $("#ts-normal").addEventListener("click", () => { document.body.classList.remove("big"); $("#ts-normal").setAttribute("aria-pressed", "true"); $("#ts-big").setAttribute("aria-pressed", "false"); });
+    $("#ts-big").addEventListener("click", () => { document.body.classList.add("big"); $("#ts-big").setAttribute("aria-pressed", "true"); $("#ts-normal").setAttribute("aria-pressed", "false"); });
+    setLang(S.lang);
+    S.meta = await api("/api/meta");
+    S.f.season = S.meta.season_now;
+    try { const me = await api("/api/auth/me"); if (me.user) { S.user = me.user; S.csrf = me.csrf_token; } } catch (e) { /* signed out */ }
+    window.addEventListener("hashchange", route);
+    await route();
+    loadTicker();
+  }
+  boot().catch((e) => { $("#view").replaceChildren(h("div", { class: "disc", text: "Could not load the portal: " + e.message })); });
+})();
