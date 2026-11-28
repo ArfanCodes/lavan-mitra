@@ -249,14 +249,26 @@
     const btn = $("#navtoggle"), nav = $("#mainnav");
     btn.addEventListener("click", () => { const open = !nav.classList.contains("open"); nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); });
     nav.addEventListener("click", (e) => { if (e.target.closest("a")) { nav.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); } });
+    // Tap the notice bar to pause or resume it (hover pauses it on desktop).
+    $("#tick").addEventListener("click", () => $("#tick").classList.toggle("paused"));
   }
   async function loadTicker() {
     const d = S.f.district || (S.user && S.user.district_id) || "krishna";
     try {
       const rows = await api("/api/advisories?district_id=" + encodeURIComponent(d));
       if (rows.length) {
-        $("#tick-text").textContent = rows.map((r) => r.title + ": " + r.body).join("   ·   ");
+        const copy = (hidden) => h("span", { class: "tick-copy", "aria-hidden": hidden ? "true" : null },
+          rows.map((r) => h("span", { class: "tick-item" }, h("b", { text: r.title }), " " + r.body)));
+        const track = h("span", { class: "tick-track" }, copy(false), copy(true));
+        const view = $("#tick-view");
+        view.replaceChildren(track);
         $("#tick").hidden = false;
+        // Constant reading speed (about 60 px a second) whatever the notice length.
+        requestAnimationFrame(() => {
+          const w = track.firstChild.getBoundingClientRect().width;
+          track.style.animationDuration = Math.max(20, w / 60).toFixed(1) + "s";
+          track.classList.add("run");
+        });
       } else $("#tick").hidden = true;
     } catch (e) { $("#tick").hidden = true; }
   }

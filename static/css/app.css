@@ -59,7 +59,15 @@ button,select,input,textarea{font:inherit;color:inherit}
 .tick{background:#FFF6EA;border-bottom:1px solid #F3DDBE;font-size:14px}
 .tick .wrap{display:flex;gap:10px;align-items:center;padding-block:7px}
 .tick .lab{background:var(--risky);color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:3px;flex:none}
-.tick-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tick-view{flex:1;min-width:0;overflow:hidden;white-space:nowrap;cursor:default}
+.tick-track{display:inline-flex;will-change:transform}
+.tick-track.run{animation:tickmove 60s linear infinite}
+.tick-copy{display:inline-flex;flex:none}
+.tick-item{flex:none;padding-right:28px;margin-right:28px;border-right:2px solid #F3C58E}
+.tick-item b{color:var(--navy);font-weight:700;margin-right:2px}
+.tick:hover .tick-track,.tick.paused .tick-track{animation-play-state:paused}
+@keyframes tickmove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.tick-track.run{animation:none}.tick-copy[aria-hidden]{display:none}.tick-view{text-overflow:ellipsis}}
 
 .crumb{font-size:13px;color:var(--muted);padding-block:12px 8px}
 .crumb a{text-decoration:none}
