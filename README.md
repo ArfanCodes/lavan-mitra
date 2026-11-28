@@ -1,6 +1,6 @@
-# SaltSense
+# Lavan Mitra (लवण मित्र)
 
-Crop advice for salt-affected land. For a district, SaltSense ranks salt-tolerant crops on whether they grow, pay and feed,
+Crop advice for salt-affected land. For a district, Lavan Mitra ranks salt-tolerant crops on whether they grow, pay and feed,
 says how sure it is, and answers by voice in Telugu, Tamil, Bengali, Gujarati, Hindi or English.
 Built by Team RogueDevs (MJCET) for DATANYX'26, Problem 1802. Not a Government of India website.
 
@@ -8,7 +8,7 @@ Live: https://saltsense-advisory.azurewebsites.net
 
 ## What it evaluates
 Soil salinity, climate, water availability, crop adaptability, market demand, economic returns, nutrition, and uncertainty.
-Method and sources are on the Data and method page and in `data/sources.json`.
+Sources are listed in `data/sources.json`.
 
 ## Users
 | Who | Sign-in | Pages |

@@ -3,55 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SaltSense Crop Advisory</title>
-<meta name="description" content="Crop advice for salt-affected land: which crop will grow, pay and feed, and how sure we are.">
+<title>Lavan Mitra · लवण मित्र</title>
+<meta name="description" content="Lavan Mitra: crop advice for salt-affected land, in your own language.">
+<meta name="theme-color" content="#0B2545">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&family=Noto+Sans+Gujarati:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="/static/css/app.css">
-<link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/css/app.css?v=4">
+<link rel="icon" href="/static/img/logo.svg?v=3" type="image/svg+xml">
+<link rel="preload" href="/static/js/app.js?v=4" as="script">
 </head>
 <body>
 <a class="skip" href="#main-content" data-i18n="skip">Skip to main content</a>
 <div class="util">
   <div class="wrap">
-    <div class="grp"><span data-i18n="screen_reader">Screen reader friendly</span></div>
+    <span class="util-left" lang="hi">कृषि सलाह · Crop advisory</span>
     <div class="grp">
-      <span data-i18n="text_size">Text size</span>
-      <button type="button" id="ts-normal" aria-pressed="true">A</button>
-      <button type="button" id="ts-big" aria-pressed="false">A+</button>
+      <span class="util-label" data-i18n="text_size">Text size</span>
+      <button type="button" id="ts-normal" aria-pressed="true" aria-label="Normal text">A</button>
+      <button type="button" id="ts-big" aria-pressed="false" aria-label="Larger text">A+</button>
       <label class="sr" for="lang-select" data-i18n="language">Language</label>
       <select id="lang-select" aria-label="Language"></select>
     </div>
   </div>
 </div>
-<div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
 <header class="mast">
   <div class="wrap">
-    <a class="brand" href="#home" aria-label="SaltSense home">
-      <img src="/static/img/icon.svg" width="52" height="52" alt="">
-      <span><span class="n1">SaltSense</span><br><span class="n2" data-i18n="tagline">Crop advice for salt-affected land</span></span>
+    <a class="brand" href="#home" aria-label="Lavan Mitra home">
+      <img src="/static/img/logo.svg?v=3" width="48" height="48" alt="">
+      <span class="brand-text">
+        <span class="n0" lang="hi">लवण मित्र</span>
+        <span class="n1">Lavan Mitra</span>
+      </span>
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="n2" data-i18n="tagline">Crop advice for salt-affected land</span>
     </a>
     <div class="who" id="who"></div>
   </div>
+  <div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
 </header>
 <nav class="menu" aria-label="Main"><div class="wrap" id="menu"></div></nav>
-<div class="tick" id="tick" hidden><div class="wrap"><span class="lab" data-i18n="notices">Notices</span><div class="run"><span id="tick-text"></span></div></div></div>
+<div class="tick" id="tick" hidden><div class="wrap"><span class="lab" data-i18n="notices">Notices</span><span class="tick-text" id="tick-text"></span></div></div>
 <main id="main-content" class="wrap">
   <div class="crumb" id="crumb"></div>
   <div id="view" tabindex="-1"></div>
 </main>
 <footer>
-  <div class="tri" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="wrap">
+    <div class="foot-brand"><img src="/static/img/logo.svg?v=3" width="32" height="32" alt=""><span><b lang="hi">लवण मित्र</b> · Lavan Mitra</span></div>
     <div class="fl" id="footer-links"></div>
-    <div data-i18n="footer_note">Student prototype by Team RogueDevs, MJCET, for DATANYX'26. Not a Government of India website.</div>
-    <div class="note-light">Data: ICAR-CSSRI, FAO, NASA POWER, Agricultural Statistics at a Glance 2024-25, CACP, ICMR-NIN. Voice by Sarvam AI.</div>
+    <div class="foot-note" data-i18n="footer_note">Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.</div>
   </div>
 </footer>
 <div id="toast" role="status" aria-live="polite" hidden></div>
-<script src="/static/vendor/leaflet/leaflet.js"></script>
-<script src="/static/js/i18n.js"></script>
-<script src="/static/js/app.js"></script>
+<script src="/static/js/i18n.js?v=4" defer></script>
+<script src="/static/js/app.js?v=4" defer></script>
 </body>
 </html>

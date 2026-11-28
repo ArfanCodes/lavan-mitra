@@ -9,6 +9,7 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -70,6 +71,7 @@ async def _too_large(send):
 
 
 app.add_middleware(BodyLimit)
+app.add_middleware(GZipMiddleware, minimum_size=800)
 
 
 @app.middleware("http")
@@ -89,7 +91,7 @@ async def security_headers(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         h["Cache-Control"] = "no-store"
     elif request.url.path.startswith("/static/"):
-        h["Cache-Control"] = "public, max-age=3600"
+        h["Cache-Control"] = "public, max-age=604800"
     if "server" in h:
         del h["server"]
     response.headers["Server-Timing"] = f"app;dur={(time.time() - start) * 1000:.0f}"

@@ -6,8 +6,8 @@ from app.main import app
 def test_portal_and_assets_served():
     c = TestClient(app)
     r = c.get("/")
-    assert r.status_code == 200 and "SaltSense" in r.text and "script-src 'self'" in r.headers["content-security-policy"]
-    for path in ("/static/js/app.js", "/static/css/app.css", "/static/vendor/leaflet/leaflet.js", "/static/img/icon.svg"):
+    assert r.status_code == 200 and "Lavan Mitra" in r.text and "script-src 'self'" in r.headers["content-security-policy"]
+    for path in ("/static/js/app.js", "/static/css/app.css", "/static/vendor/leaflet/leaflet.js", "/static/img/logo.svg"):
         assert c.get(path).status_code == 200, path
     assert "<script>" not in r.text  # no inline scripts, so the strict CSP holds
 

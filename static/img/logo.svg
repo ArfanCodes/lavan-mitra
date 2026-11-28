@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56" role="img" aria-label="Lavan Mitra">
+  <!-- Mark: a salt crystal (NaCl is cubic, drawn as an isometric cube) with a two-leaf seedling rising from its top face -->
+  <path d="M28 25 L44 33.5 L28 42 L12 33.5 Z" fill="#FFFFFF" stroke="#0B2545" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M12 33.5 L28 42 L28 52 L12 43.5 Z" fill="#C9D6E3" stroke="#0B2545" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M44 33.5 L28 42 L28 52 L44 43.5 Z" fill="#8FA7BF" stroke="#0B2545" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M28 33.5 L28 14" stroke="#146C3B" stroke-width="3" stroke-linecap="round"/>
+  <path d="M28 22 C 20.5 22 16.5 17 16.5 10 C 23.5 10 28 14.5 28 22 Z" fill="#146C3B"/>
+  <path d="M28 18 C 35 18 39.5 13.5 39.5 6.5 C 32.5 6.5 28 11 28 18 Z" fill="#2E9150"/>
+</svg>

@@ -75,6 +75,8 @@
   }
   const cropName = (id) => t("crop_" + id);
   const districtById = (id) => S.meta.districts.find((d) => d.id === id);
+  // Show the local-script name only to people reading that language; everyone else sees the English name.
+  const dName = (d) => (S.lang === d.language ? d.local_name + " · " + d.name : d.name);
 
   // ------------------------------------------------------------------ api
   async function api(path, opts) {
@@ -138,6 +140,17 @@
       if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
     }
   }
+  async function speakLocal(localText, btn) {
+    try {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      if (btn) btn.disabled = true;
+      const key = "L|" + S.lang + "|" + localText;
+      let url = S.f.audioCache[key];
+      if (!url) url = S.f.audioCache[key] = await prepareAudio(localText, true);
+      currentAudio = new Audio(url);
+      await currentAudio.play();
+    } catch (e) { if (btn) toast(t("voice_off")); } finally { if (btn) btn.disabled = false; }
+  }
   async function prepareAudio(englishText, alreadyLocal) {
     let text = englishText;
     if (S.lang !== "en" && !alreadyLocal) {
@@ -178,14 +191,14 @@
   const ROUTES = {};
   function navItems() {
     const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
-    if (!S.user) return farmer.concat([["method", "nav_method"], ["login", "nav_login"]]);
+    if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
     const staff = [["desk", "Analysis desk"]];
     if (r === "officer" || r === "admin") staff.unshift(["inbox", "Farmer questions"]), staff.push(["tools", "Notices, visits, feedback"]);
     if (r === "planner" || r === "admin") staff.push(["planner", "District planner"]);
     if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
     if (r === "admin") staff.push(["admin", "Admin"]);
-    return [["home", "nav_home"]].concat(staff, [["method", "nav_method"]]);
+    return [["home", "nav_home"]].concat(staff);
   }
   function renderChrome() {
     const menu = $("#menu"); menu.replaceChildren();
@@ -225,20 +238,18 @@
     $("#crumb").replaceChildren(name === "home" ? t("nav_home") : h("span", null, h("a", { href: "#home", text: t("nav_home") }), " › " + (label ? (label[1].startsWith("nav_") ? t(label[1]) : label[1]) : name)));
     try { await ROUTES[name](view); } catch (e) { view.append(h("div", { class: "disc", text: e.message })); }
     view.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    if (route.last !== name) window.scrollTo(0, 0);
+    route.last = name;
   }
 
   // ================================================================== FARMER VIEWS
   ROUTES.home = (v) => {
-    const big = (href, ic, key) => h("a", { class: "bigbtn", href }, h("span", { class: "ic" }, icon(ic, "#fff", 26)), h("span", { text: t(key) }));
+    const big = (href, ic, key, cls) => h("a", { class: "bigbtn " + cls, href }, h("span", { class: "ic" }, icon(ic, "#fff", 24)), h("span", { text: t(key) }));
     v.append(
       h("div", { class: "hero" },
         h("h1", { text: t("home_title") }),
-        h("div", { class: "bigbtns" }, big("#advice", "mic", "btn_advice"), big("#ask", "chat", "btn_ask"), big("#notices", "bell", "btn_notices"))),
-      h("div", { class: "facts" },
-        h("div", null, h("b", { class: "num", text: "6.73 M ha" }), h("small", { text: t("fact1") + " · ICAR-CSSRI" })),
-        h("div", null, h("b", { class: "num", text: "≈ 17 M t" }), h("small", { text: t("fact2") + " · ICAR-CSSRI" })),
-        h("div", null, h("b", { class: "num", text: "16.2 M ha" }), h("small", { text: t("fact3") + " · ICAR-CSSRI" }))),
+        S.lang === "hi" ? null : h("div", { class: "hero-hi", lang: "hi", text: "लवण भूमि के लिए फसल सलाह" }),
+        h("div", { class: "bigbtns" }, big("#advice", "mic", "btn_advice", "b1"), big("#ask", "chat", "btn_ask", "b2"), big("#notices", "bell", "btn_notices", "b3"))),
       S.user ? null : h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
   };
 
@@ -266,7 +277,7 @@
 
   function adviceStep2(v) {
     const f = S.f;
-    const state = h("div", { class: "note", text: t("tap_speak") });
+    const state = h("div", { class: "note" });
     const heardBox = h("div");
     const mic = h("button", { class: "mic", type: "button", "aria-label": t("tap_speak") }, icon("mic", "#fff", 48));
     let recording = false;
@@ -282,10 +293,17 @@
             const m = matchLand(r.transcript);
             heardBox.replaceChildren();
             const chips = h("div", { class: "chips" });
-            if (m.district) { f.district = m.district; chips.append(h("span", { class: "chip", text: t("district") + ": " + districtById(m.district).local_name })); }
+            if (m.district) { f.district = m.district; chips.append(h("span", { class: "chip", text: t("district") + ": " + dName(districtById(m.district)) })); }
             if (m.crop) { f.crop = m.crop; chips.append(h("span", { class: "chip", text: t("grows_now") + " " + cropName(m.crop) })); }
+            const sayBtn = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+            const spoken = m.district
+              ? t("we_heard") + ": " + dName(districtById(m.district)) + (m.crop ? ", " + cropName(m.crop) : "") + "."
+              : t("say_again");
+            sayBtn.addEventListener("click", () => speakLocal(spoken, sayBtn));
             heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
-              m.district ? h("div", { class: "rowacts" }, h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("continue"))) : h("p", { class: "err", text: t("say_again") })));
+              m.district ? null : h("p", { class: "err", text: t("say_again") }),
+              h("div", { class: "rowacts" }, sayBtn, m.district ? h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("continue")) : null)));
+            if (!m.district) speakLocal(spoken);
             state.replaceChildren(t("understood"));
             syncManual();
           } catch (e) { state.replaceChildren(t("voice_off")); }
@@ -297,7 +315,7 @@
     });
 
     const dSel = h("select", { id: "f-district" });
-    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, d.local_name + " · " + d.name));
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, dName(d)));
     dSel.addEventListener("change", () => (f.district = dSel.value));
     const sSel = h("select", { id: "f-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
     sSel.value = f.season; sSel.addEventListener("change", () => (f.season = sSel.value));
@@ -324,7 +342,7 @@
     const level = d.salinity.ece >= 8 ? t("high") : d.salinity.ece >= 4 ? t("medium") : t("low");
     v.append(h("div", { class: "card" }, h("h2", { text: t("is_this_right") }),
       h("dl", { class: "kv", style: "font-size:18px" },
-        h("dt", { text: t("land") }), h("dd", { text: d.local_name + " · " + d.state }),
+        h("dt", { text: t("land") }), h("dd", { text: dName(d) + " · " + d.state }),
         h("dt", { text: t("grows_now") }), h("dd", { text: cropName(f.crop) }),
         h("dt", { text: t("season") }), h("dd", { text: t(f.season) }),
         h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + t("district_estimate") })),
@@ -345,7 +363,7 @@
 
   async function adviceStep4(v) {
     const f = S.f;
-    const holder = h("div", { class: "card", text: t("thinking") }); v.append(holder);
+    const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
     if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season } });
     const res = f.advice; holder.remove();
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
@@ -358,12 +376,12 @@
     const listenBtn = h("button", { class: "btn btn-n", type: "button" }, icon("speaker", "#fff", 20), t("listen"));
     const sentence = adviceSentence(best, cur);
     listenBtn.addEventListener("click", () => speak(sentence, listenBtn));
-    const wa = "https://wa.me/?text=" + encodeURIComponent("SaltSense: " + sentence);
+    const wa = "https://wa.me/?text=" + encodeURIComponent("Lavan Mitra: " + sentence);
     const seedDd = h("dd", { text: best.seed.label }), buyerDd = h("dd", { text: best.buyer.label });
     translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
     v.append(h("div", { class: "best" },
-      h("div", { class: "top", text: t("best_crop") + " · " + d.local_name }),
+      h("div", { class: "top", text: t("best_crop") + " · " + dName(d) }),
       h("div", { class: "body" },
         h("div", { class: "crop", text: cropName(best.id) }),
         p.p50 !== null ? h("div", { class: "money num", text: inr(p.p10) + " " + t("to") + " " + inr(p.p90) }) : null,
@@ -400,7 +418,7 @@
       h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; f.advice = null; route(); } }, t("start_again"))));
     // Prepare the spoken version in the background so "Listen" plays at once.
     const key = S.lang + "|" + sentence;
-    if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {});
+    if (!S.f.audioCache[key]) setTimeout(() => { if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {}); }, 1200);
   }
 
   ROUTES.ask = (v) => {
@@ -409,7 +427,7 @@
     const q = h("textarea", { id: "q-text", maxlength: "1000" });
     const phone = h("input", { id: "q-phone", type: "tel", inputmode: "numeric", autocomplete: "tel", maxlength: "13", placeholder: "98XXXXXX10" });
     const dSel = h("select", { id: "q-district" });
-    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (f.district || "krishna") ? true : null }, d.local_name + " · " + d.name));
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (f.district || "krishna") ? true : null }, dName(d)));
     const consent = h("input", { type: "checkbox", id: "q-consent" });
     const err = h("div", { class: "err", role: "alert" });
     const state = h("div", { class: "note" });
@@ -480,7 +498,7 @@
   ROUTES.notices = async (v) => {
     v.append(h("div", { class: "secHead" }, h("h1", { text: t("notices_title") })));
     const dSel = h("select", { id: "n-district", style: "max-width:420px" });
-    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (S.f.district || "krishna") ? true : null }, d.local_name + " · " + d.name));
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (S.f.district || "krishna") ? true : null }, dName(d)));
     const list = h("div", { class: "stack", style: "margin-top:14px" });
     async function load() {
       list.replaceChildren(h("div", { class: "note", text: "…" }));
@@ -502,7 +520,7 @@
 
   ROUTES.report = (v) => {
     v.append(h("div", { class: "secHead" }, h("h1", { text: t("report_title") })));
-    const dSel = h("select", { id: "r-district" }); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, d.local_name + " · " + d.name));
+    const dSel = h("select", { id: "r-district" }); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, dName(d)));
     dSel.value = S.f.district || "krishna";
     const cSel = h("select", { id: "r-crop" }); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
     const sSel = h("select", { id: "r-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
@@ -907,6 +925,7 @@
         h("div", { class: "panel" }, h("h3", { text: "Farmer contact activity" }), h("div", { class: "in" }, act))),
       h("div", { class: "panel" }, h("h3", { text: "Predicted vs actual harvest (verified farmer reports)" }), h("div", { class: "in" }, val))));
     let map = null, layer = null;
+    await loadLeaflet().catch(() => null);
     if (window.L) {
       map = L.map(mapEl, { scrollWheelZoom: false }).setView([18.5, 80], 5);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 10, attribution: "© OpenStreetMap contributors" }).addTo(map);
@@ -941,6 +960,14 @@
     await load();
     setTimeout(() => map && map.invalidateSize(), 50);
   };
+
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (loadLeaflet.p) return loadLeaflet.p;
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/static/vendor/leaflet/leaflet.css"; document.head.append(css);
+    loadLeaflet.p = new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "/static/vendor/leaflet/leaflet.js"; sc.onload = ok; sc.onerror = bad; document.head.append(sc); });
+    return loadLeaflet.p;
+  }
 
   // ---------------------------------------------------------------- nutrition
   ROUTES.nutrition = async (v) => {
@@ -1021,29 +1048,6 @@
       h("div", { class: "panel" }, h("h3", { text: "Accounts" }), h("div", { class: "in" }, users)),
       h("div", { class: "panel" }, h("h3", { text: "Audit log (latest 300)" }), h("div", { class: "in" }, audit))));
     await Promise.all([loadUsers(), loadAudit()]);
-  };
-
-  // ---------------------------------------------------------------- data and method
-  ROUTES.method = (v) => {
-    v.append(h("div", { class: "secHead" }, h("h1", { text: "Data and method" })));
-    const rows = [
-      ["Soil salinity", "District estimate from regional studies (low confidence) or the officer's soil test. Soil Health Card 1:2 values are converted to ECe (×2.2). Saline irrigation water raises soil ECe to about 1.5 × water EC (FAO 29)."],
-      ["Crop adaptability", "Yield kept = 100% − slope × (ECe − threshold) (Maas-Hoffman, FAO). Salt-tolerant rice from ICAR-CSSRI variety data; mustard from CSSRI CS 58; quinoa from published trials; Salicornia is an estimate."],
-      ["Climate and water", "NASA POWER long-term rainfall by month and district, for each district's own season months. Crop water needs from the FAO manual; paddy gets extra water for puddling and standing water. Irrigated land is assumed to meet the need."],
-      ["Market demand", "Buyer type and strength: MSP procurement, CCI, oil mills, open market or contract-only. Few buyers lower the label."],
-      ["Economic returns", "State yields and A2+FL costs from Agricultural Statistics at a Glance 2024-25, projected to 2026-27 with CACP's national cost. Prices: MSP 2026-27 and reported mandi prices. Profit is after all costs including family labour."],
-      ["Nutrition", "IFCT 2017 nutrients; people fed per acre per year using ICMR-NIN 2020 daily needs."],
-      ["Uncertainty", "1,000 simulated seasons vary salt, rain, weather and price (and price crashes for quinoa). Safe = loss in under 1 of 10 seasons; Okay = under 3 of 10; else Risky. Missing seed, few buyers or crops rarely grown in the state cap the label. Confidence comes from how strong each data source is."],
-      ["What the AI does", "Sarvam AI only turns speech into text, translates and reads aloud. Every crop, number and label comes from the engine above."],
-    ];
-    v.append(h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Check" }), h("th", { text: "How it is worked out" }))), h("tbody", null, rows.map(([a, b]) => h("tr", null, h("td", null, h("b", { text: a })), h("td", { text: b })))))));
-    const src = h("ul", { class: "stack", style: "gap:6px;padding-left:20px" });
-    for (const [k, sr] of Object.entries(S.meta.sources)) {
-      if (!sr.url) continue;
-      src.append(h("li", null, h("a", { href: sr.url, target: "_blank", rel: "noopener noreferrer", text: sr.title }), " (" + sr.year + ")"));
-    }
-    v.append(h("h2", { style: "margin-top:20px", text: "Sources" }), src,
-      h("div", { class: "disc", style: "margin-top:14px", text: "Prices use MSP 2026-27 and reported mandi rates. Live Agmarknet prices from data.gov.in are not connected yet: the data.gov.in API returned server errors (502) throughout the build, so this is the next step." }));
   };
 
   // ------------------------------------------------------------------ boot
