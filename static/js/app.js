@@ -450,6 +450,7 @@
     const seedDd = h("dd", { text: best.seed.label }), buyerDd = h("dd", { text: best.buyer.label });
     translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
+    if (best.label === "RISKY" || (p.p50 !== null && p.p50 < 0)) v.append(h("div", { class: "disc", style: "margin-bottom:12px", role: "alert", text: t("all_risky") }));
     v.append(h("div", { class: "best" },
       h("div", { class: "top", text: t("best_crop") + " · " + dName(d) }),
       h("div", { class: "body" },

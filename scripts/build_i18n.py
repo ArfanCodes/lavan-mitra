@@ -61,6 +61,7 @@ EN = {
     "footer_note": "Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.",
     "see_satellite": "See your area from satellite", "satellite": "Satellite", "map": "Map",
     "state": "State", "use_location": "Use my location", "locating": "Finding your location", "location_off": "Location is off. Choose your state and district below.", "nearest_is": "Nearest covered district:", "may_not_fit": "Advice may not fit your land exactly.", "soil_test_optional": "Soil Health Card EC value (optional)", "soil_from_test": "from your soil test", "check_crop": "Check a crop you have in mind", "choose_crop": "Choose a crop",
+    "all_risky": "Every crop looks risky on this land this season, mainly from too little water or high salt. Ask an officer before planting.",
     "say_again": "We could not find your district. We cover coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. Please choose below.",
 }
 
