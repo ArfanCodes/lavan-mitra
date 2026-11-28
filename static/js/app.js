@@ -986,14 +986,14 @@
     setTimeout(() => map && map.invalidateSize(), 50);
   };
 
-  const SAT_URL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg";
+  const SAT_URL = "/tiles/sat/{z}/{x}/{y}.jpg"; // cached on our server in India
   const SAT_ATTR = "Sentinel-2 cloudless 2021 © EOX, modified Copernicus Sentinel data";
   async function satMap(el, lat, lon, zoom, opts) {
     opts = opts || {};
     await loadLeaflet();
     const map = L.map(el, { scrollWheelZoom: false, zoomControl: true }).setView([lat, lon], zoom);
     map.attributionControl.setPrefix(false);
-    const sat = L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 16, attribution: SAT_ATTR });
+    const sat = L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 16, attribution: SAT_ATTR, keepBuffer: 4, updateWhenZooming: false });
     const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 16, attribution: "© OpenStreetMap contributors" });
     (opts.start === "map" ? streets : sat).addTo(map);
     L.control.layers({ [t("satellite")]: sat, [t("map")]: streets }, null, { collapsed: false, position: "topright" }).addTo(map);

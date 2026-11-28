@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config, db, security
-from app.routes import auth, public, staff, voice
+from app.routes import auth, public, staff, tiles, voice
 
 log = logging.getLogger("saltsense")
 
@@ -22,7 +22,7 @@ app = FastAPI(title="SaltSense", docs_url=None if config.IS_PROD else "/api/docs
               openapi_url=None if config.IS_PROD else "/api/openapi.json")
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org https://tiles.maps.eox.at; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; "
        "media-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
        "form-action 'self'; object-src 'none'")
 MAX_BODY = 64 * 1024
@@ -90,6 +90,8 @@ async def security_headers(request: Request, call_next):
         h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/"):
         h["Cache-Control"] = "no-store"
+    elif request.url.path.startswith("/tiles/"):
+        pass  # tile route sets its own long cache headers
     elif request.url.path.startswith("/static/"):
         h["Cache-Control"] = "public, max-age=604800"
     if "server" in h:
@@ -122,6 +124,7 @@ app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(staff.router)
 app.include_router(voice.router)
+app.include_router(tiles.router)
 
 
 @app.get("/api/health")

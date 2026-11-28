@@ -16,3 +16,9 @@ def test_meta_has_everything_the_portal_needs():
     m = TestClient(app).get("/api/meta").json()
     assert len(m["districts"]) == 5 and len(m["crops"]) == 9 and m["season_now"] in ("kharif", "rabi")
     assert all(d["salinity"]["ece"] > 0 for d in m["districts"])
+
+
+def test_tile_proxy_only_serves_india():
+    c = TestClient(app)
+    assert c.get("/tiles/sat/5/0/0.jpg").status_code == 404      # Pacific, outside India
+    assert c.get("/tiles/sat/20/1/1.jpg").status_code == 404     # zoom too deep
