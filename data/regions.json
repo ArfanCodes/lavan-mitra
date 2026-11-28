@@ -1,0 +1,327 @@
+{
+ "_notes": {
+  "salt": "Thousand hectares. NRSA and Associates (1996), adapted by Arora and Sharma (2017); reproduced in Kumar and Sharma (2020), Frontiers in Sustainable Food Systems, Table 2. India total 6,727 thousand ha.",
+  "land": "Thousand hectares, 2022-23, Agricultural Statistics at a Glance 2024-25, Table 4.5 (Agricultural land by type of use).",
+  "underused": "Underused farmland = current fallows + other fallows + culturable waste land.",
+  "village": "Village-level salinity and land-use data are not publicly available; the village view shows satellite imagery only."
+ },
+ "india": {
+  "salt_kha": {
+   "saline": 2956.809,
+   "sodic": 3770.659,
+   "total": 6727.468
+  },
+  "projected_2050_mha": 16.2
+ },
+ "states": [
+  {
+   "code": "GJ",
+   "name": "Gujarat",
+   "lat": 22.7,
+   "lon": 71.6,
+   "salt_kha": {
+    "saline": 1680.57,
+    "sodic": 541.43,
+    "total": 2222.0
+   },
+   "land_kha": {
+    "geo": 19624.0,
+    "net_sown": 9748.0,
+    "fallow_current": 661.0,
+    "fallow_other": 184.0,
+    "culturable_waste": 1766.0,
+    "agri_land": 12368.0
+   },
+   "districts": [
+    "kachchh"
+   ]
+  },
+  {
+   "code": "UP",
+   "name": "Uttar Pradesh",
+   "lat": 27.0,
+   "lon": 80.9,
+   "salt_kha": {
+    "saline": 21.989,
+    "sodic": 1346.971,
+    "total": 1368.96
+   },
+   "land_kha": {
+    "geo": 24094.0,
+    "net_sown": 16121.0,
+    "fallow_current": 920.0,
+    "fallow_other": 591.0,
+    "culturable_waste": 335.0,
+    "agri_land": 18227.0
+   },
+   "districts": []
+  },
+  {
+   "code": "MH",
+   "name": "Maharashtra",
+   "lat": 19.4,
+   "lon": 76.4,
+   "salt_kha": {
+    "saline": 184.089,
+    "sodic": 422.67,
+    "total": 606.759
+   },
+   "land_kha": {
+    "geo": 30771.0,
+    "net_sown": 16491.0,
+    "fallow_current": 1477.0,
+    "fallow_other": 1195.0,
+    "culturable_waste": 963.0,
+    "agri_land": 20394.0
+   },
+   "districts": []
+  },
+  {
+   "code": "WB",
+   "name": "West Bengal",
+   "lat": 22.6,
+   "lon": 88.2,
+   "salt_kha": {
+    "saline": 441.272,
+    "sodic": 0.0,
+    "total": 441.272
+   },
+   "land_kha": {
+    "geo": 8875.0,
+    "net_sown": 5216.0,
+    "fallow_current": 314.0,
+    "fallow_other": 6.0,
+    "culturable_waste": 11.0,
+    "agri_land": 5589.0
+   },
+   "districts": [
+    "s24pgs"
+   ]
+  },
+  {
+   "code": "RJ",
+   "name": "Rajasthan",
+   "lat": 26.6,
+   "lon": 73.8,
+   "salt_kha": {
+    "saline": 195.571,
+    "sodic": 179.371,
+    "total": 374.942
+   },
+   "land_kha": {
+    "geo": 34224.0,
+    "net_sown": 18423.0,
+    "fallow_current": 1502.0,
+    "fallow_other": 1946.0,
+    "culturable_waste": 3561.0,
+    "agri_land": 25464.0
+   },
+   "districts": []
+  },
+  {
+   "code": "TN",
+   "name": "Tamil Nadu",
+   "lat": 11.0,
+   "lon": 78.5,
+   "salt_kha": {
+    "saline": 13.231,
+    "sodic": 354.784,
+    "total": 368.015
+   },
+   "land_kha": {
+    "geo": 13006.0,
+    "net_sown": 4838.0,
+    "fallow_current": 858.0,
+    "fallow_other": 1905.0,
+    "culturable_waste": 351.0,
+    "agri_land": 8105.0
+   },
+   "districts": [
+    "ramnad"
+   ]
+  },
+  {
+   "code": "AP",
+   "name": "Andhra Pradesh",
+   "lat": 15.9,
+   "lon": 79.7,
+   "salt_kha": {
+    "saline": 77.598,
+    "sodic": 196.609,
+    "total": 274.207
+   },
+   "land_kha": {
+    "geo": 16298.0,
+    "net_sown": 5725.0,
+    "fallow_current": 1745.0,
+    "fallow_other": 952.0,
+    "culturable_waste": 403.0,
+    "agri_land": 8979.0
+   },
+   "districts": [
+    "krishna",
+    "wgodavari"
+   ]
+  },
+  {
+   "code": "HR",
+   "name": "Haryana",
+   "lat": 29.1,
+   "lon": 76.1,
+   "salt_kha": {
+    "saline": 49.157,
+    "sodic": 183.399,
+    "total": 232.556
+   },
+   "land_kha": {
+    "geo": 4421.0,
+    "net_sown": 3584.0,
+    "fallow_current": 143.0,
+    "fallow_other": 65.0,
+    "culturable_waste": 122.0,
+    "agri_land": 3950.0
+   },
+   "districts": []
+  },
+  {
+   "code": "BR",
+   "name": "Bihar",
+   "lat": 25.6,
+   "lon": 85.6,
+   "salt_kha": {
+    "saline": 47.301,
+    "sodic": 105.852,
+    "total": 153.153
+   },
+   "land_kha": {
+    "geo": 9417.0,
+    "net_sown": 5113.0,
+    "fallow_current": 961.0,
+    "fallow_other": 176.0,
+    "culturable_waste": 44.0,
+    "agri_land": 6545.0
+   },
+   "districts": []
+  },
+  {
+   "code": "PB",
+   "name": "Punjab",
+   "lat": 30.9,
+   "lon": 75.5,
+   "salt_kha": {
+    "saline": 0.0,
+    "sodic": 151.717,
+    "total": 151.717
+   },
+   "land_kha": {
+    "geo": 5036.0,
+    "net_sown": 4110.0,
+    "fallow_current": 91.0,
+    "fallow_other": 5.0,
+    "culturable_waste": 10.0,
+    "agri_land": 4225.0
+   },
+   "districts": []
+  },
+  {
+   "code": "KA",
+   "name": "Karnataka",
+   "lat": 15.3,
+   "lon": 75.7,
+   "salt_kha": {
+    "saline": 1.893,
+    "sodic": 148.136,
+    "total": 150.029
+   },
+   "land_kha": {
+    "geo": 19179.0,
+    "net_sown": 11161.0,
+    "fallow_current": 755.0,
+    "fallow_other": 409.0,
+    "culturable_waste": 308.0,
+    "agri_land": 12812.0
+   },
+   "districts": []
+  },
+  {
+   "code": "OD",
+   "name": "Odisha",
+   "lat": 20.5,
+   "lon": 84.4,
+   "salt_kha": {
+    "saline": 147.138,
+    "sodic": 0.0,
+    "total": 147.138
+   },
+   "land_kha": {
+    "geo": 15571.0,
+    "net_sown": 4269.0,
+    "fallow_current": 908.0,
+    "fallow_other": 704.0,
+    "culturable_waste": 582.0,
+    "agri_land": 6742.0
+   },
+   "districts": []
+  },
+  {
+   "code": "MP",
+   "name": "Madhya Pradesh",
+   "lat": 23.5,
+   "lon": 78.0,
+   "salt_kha": {
+    "saline": 0.0,
+    "sodic": 139.72,
+    "total": 139.72
+   },
+   "land_kha": {
+    "geo": 30825.0,
+    "net_sown": 15848.0,
+    "fallow_current": 325.0,
+    "fallow_other": 351.0,
+    "culturable_waste": 898.0,
+    "agri_land": 17442.0
+   },
+   "districts": []
+  },
+  {
+   "code": "AN",
+   "name": "Andaman and Nicobar Islands",
+   "lat": 11.7,
+   "lon": 92.7,
+   "salt_kha": {
+    "saline": 77.0,
+    "sodic": 0.0,
+    "total": 77.0
+   },
+   "land_kha": {
+    "geo": 825.0,
+    "net_sown": 15.0,
+    "fallow_current": 3.0,
+    "fallow_other": 3.0,
+    "culturable_waste": 3.0,
+    "agri_land": 28.0
+   },
+   "districts": []
+  },
+  {
+   "code": "KL",
+   "name": "Kerala",
+   "lat": 10.4,
+   "lon": 76.4,
+   "salt_kha": {
+    "saline": 20.0,
+    "sodic": 0.0,
+    "total": 20.0
+   },
+   "land_kha": {
+    "geo": 3886,
+    "net_sown": 1990,
+    "fallow_current": 63,
+    "fallow_other": 50,
+    "culturable_waste": 95,
+    "agri_land": 2200
+   },
+   "districts": []
+  }
+ ]
+}

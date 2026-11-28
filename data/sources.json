@@ -1,31 +1,162 @@
 {
-  "fao_a1": {"title": "FAO, The use of saline waters for crop production, Annex 1 Table A1.1 Salt tolerance of herbaceous crops (Maas and Grattan)", "url": "https://www.fao.org/4/Y4263E/y4263e0e.htm", "year": 1992},
-  "fao_29": {"title": "FAO Irrigation and Drainage Paper 29, Water quality for agriculture, Table 4", "url": "https://www.fao.org/4/t0234e/T0234E03.htm", "year": 1994},
-  "fao_water": {"title": "FAO Irrigation Water Management Training Manual 3, Crop water needs, Tables 4 and 5", "url": "https://www.fao.org/4/s2022e/s2022e02.htm", "year": 1986},
-  "cssri_var": {"title": "ICAR-CSSRI, Varieties developed (CSR rice, CS mustard)", "url": "https://cssri.res.in/?p=6643", "year": 2024},
-  "cs58": {"title": "CS 58 mustard for salt-affected soils (salinity tolerance 6.7 dS/m)", "url": "https://psa.gov.in/livelihood/10098", "year": 2019},
-  "quinoa_salt": {"title": "Adolf et al., Ionic and photosynthetic homeostasis in quinoa challenged by salinity and drought (ECe50 25 dS/m, zero yield 51.5 dS/m)", "url": "https://publish.csiro.au/fp/FP14132", "year": 2015},
-  "salicornia_csmcri": {"title": "CSIR-CSMCRI Salicornia cultivation, about 41 t fresh biomass per ha on saline land", "url": "https://www.psa.gov.in/livelihood/9789", "year": 2023},
-  "salicornia_nutr": {"title": "Wild halophytes as food, protein 2.45 to 4.14 g per 100 g fresh weight", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10059647", "year": 2023},
-  "ifct2017": {"title": "ICMR-NIN Indian Food Composition Tables 2017 (A015 rice, A004 barley, A005 jowar, A020 wheat, A009 quinoa, H013 mustard)", "url": "https://nin.res.in/ebooks/IFCT2017.pdf", "year": 2017},
-  "nin_rda2020": {"title": "ICMR-NIN Recommended Dietary Allowances 2020, brief note (protein 0.83 g/kg/day, iron 19 mg, zinc 17 mg adult male)", "url": "https://www.nin.res.in/rdabook/brief_note.pdf", "year": 2020},
-  "msp_kharif_2627": {"title": "Cabinet approves MSP for kharif crops, marketing season 2026-27 (paddy 2441, jowar 4023, cotton 8267; cost paddy 1627, jowar 2682)", "url": "https://www.narendramodi.in/cabinet-approves-minimum-support-prices-msp-for-kharif-crops-for-marketing-season-2026-27", "year": 2026},
-  "msp_rabi_2627": {"title": "Cabinet approves MSP for rabi crops, marketing season 2026-27 (wheat 2585, barley 2150, mustard 6200; cost wheat 1239, barley 1361, mustard 3210)", "url": "https://www.narendramodi.in/cabinet-approves-minimum-support-prices-mspfor-rabi-crops-for-marketing-season-2026-27", "year": 2025},
-  "asg2425": {"title": "Agricultural Statistics at a Glance 2024-25, Tables 2.19, 2.31 to 2.42 (state yields) and 2.73 (state-wise projected cost A2+FL)", "url": "https://nccd.gov.in/uploads/Agricultural_Statisitcs_at_a_Glance_2024_25_11da3cd37d.pdf", "year": 2025},
-  "rbi_hsis_rice": {"title": "RBI Handbook of Statistics on Indian States 2024-25, Table 80 rice yield", "url": "https://website.rbi.org.in/documents/d/rbi/HSIS202425_T80", "year": 2025},
-  "dataful_yield": {"title": "Dataful, state and district wise area, production and yield (DES data)", "url": "https://dataful.in/datasets/21404/", "year": 2025},
-  "paddy_mandi_ap": {"title": "Divi (Avanigadda) APMC, Krishna district, paddy average about 2,350 per quintal", "url": "https://www.kisandeals.com/mandiprices/PADDY(COMMON)/ANDHRA-PRADESH/DIVI-(HQ-AVANIGADDA)-APMC", "year": 2026},
-  "quinoa_price": {"title": "Quinoa prices: Rajasthan buyback 60 per kg; Anantapur crash to 35 to 40 per kg", "url": "https://www.pressreader.com/india/hindustan-times-bathinda/20181209/282127817558969", "year": 2018},
-  "quinoa_yield": {"title": "Quinoa in India, 5 to 15 quintal per ha; ICAR-NIASM trial 6 q/ha", "url": "https://krishijagran.com/agripedia/quinoa-the-ultimate-guide-to-cultivation", "year": 2023},
-  "nasa_power": {"title": "NASA POWER climatology API (AG community), long-term monthly normals", "url": "https://power.larc.nasa.gov/", "year": 2026},
-  "isric_sal": {"title": "ISRIC Global Soil Salinity Map 2016 layer (Ivushkin et al. 2019, Remote Sensing of Environment 231), 250 m, CC BY 4.0", "url": "https://data.isric.org/geonetwork/srv/api/records/c59d0162-a258-4210-af80-777d7929c512", "year": 2019},
-  "cssri_total": {"title": "ICAR-CSSRI: 6.73 million ha salt-affected (3.77 sodic, 2.96 saline); Gujarat 2.22 million ha", "url": "https://de.slideshare.net/ExternalEvents/exploiting-salt-affected-soils-and-poor-quality-waters-for-food-security-in-india", "year": 2019},
-  "cgwb_krishna": {"title": "CGWB Krishna delta report: groundwater salinity in shallow coastal aquifers", "url": "https://www.cgwb.gov.in/sites/default/files/2022-10/krishna-delta.pdf", "year": 2022},
-  "gosaba_soil": {"title": "Raut, Sarangi and Lama, Gosaba soils, EC(1:2) mostly below 4 dS/m, up to 5.8 dS/m in dry season", "url": "https://epubs.icar.org.in/index.php/JISCAR/article/download/90183/38246/245737", "year": 2018},
-  "ramnad_soil": {"title": "Nagaraj et al., management zones in coastal saline soils of Ramanathapuram (ECe by saturated paste)", "url": "https://agris.fao.org/search/es/records/68517894aab9439e79fcc2c1", "year": 2023},
-  "kutch_soil": {"title": "ICAR review, Kutch soils predominantly sandy and saline, about 346 mm rainfall", "url": "https://krishi.icar.gov.in/jspui/bitstream/123456789/10792/1/Reclamation%20and%20Management.pdf", "year": 2019},
-  "kappaphycus": {"title": "Kappaphycus price rise and ice-ice mass mortality, Tamil Nadu", "url": "https://pulitzercenter.org/node/28135", "year": 2023},
-  "sundarbans_seed": {"title": "Visva-Bharati study 184: salt-tolerant rice not available in local seed chain, Sundarbans", "url": "https://www.visvabharati.ac.in/file/Summary-184.pdf", "year": 2017},
-  "seed_rates": {"title": "ICAR package of practices, typical seed rates (kg per ha)", "url": "https://icar.org.in/", "year": 2024},
-  "assumption": {"title": "SaltSense assumption, stated in the app and shown with low confidence", "url": "", "year": 2026}
+  "fao_a1": {
+    "title": "FAO, The use of saline waters for crop production, Annex 1 Table A1.1 Salt tolerance of herbaceous crops (Maas and Grattan)",
+    "url": "https://www.fao.org/4/Y4263E/y4263e0e.htm",
+    "year": 1992
+  },
+  "fao_29": {
+    "title": "FAO Irrigation and Drainage Paper 29, Water quality for agriculture, Table 4",
+    "url": "https://www.fao.org/4/t0234e/T0234E03.htm",
+    "year": 1994
+  },
+  "fao_water": {
+    "title": "FAO Irrigation Water Management Training Manual 3, Crop water needs, Tables 4 and 5",
+    "url": "https://www.fao.org/4/s2022e/s2022e02.htm",
+    "year": 1986
+  },
+  "cssri_var": {
+    "title": "ICAR-CSSRI, Varieties developed (CSR rice, CS mustard)",
+    "url": "https://cssri.res.in/?p=6643",
+    "year": 2024
+  },
+  "cs58": {
+    "title": "CS 58 mustard for salt-affected soils (salinity tolerance 6.7 dS/m)",
+    "url": "https://psa.gov.in/livelihood/10098",
+    "year": 2019
+  },
+  "quinoa_salt": {
+    "title": "Adolf et al., Ionic and photosynthetic homeostasis in quinoa challenged by salinity and drought (ECe50 25 dS/m, zero yield 51.5 dS/m)",
+    "url": "https://publish.csiro.au/fp/FP14132",
+    "year": 2015
+  },
+  "salicornia_csmcri": {
+    "title": "CSIR-CSMCRI Salicornia cultivation, about 41 t fresh biomass per ha on saline land",
+    "url": "https://www.psa.gov.in/livelihood/9789",
+    "year": 2023
+  },
+  "salicornia_nutr": {
+    "title": "Wild halophytes as food, protein 2.45 to 4.14 g per 100 g fresh weight",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10059647",
+    "year": 2023
+  },
+  "ifct2017": {
+    "title": "ICMR-NIN Indian Food Composition Tables 2017 (A015 rice, A004 barley, A005 jowar, A020 wheat, A009 quinoa, H013 mustard)",
+    "url": "https://nin.res.in/ebooks/IFCT2017.pdf",
+    "year": 2017
+  },
+  "nin_rda2020": {
+    "title": "ICMR-NIN Recommended Dietary Allowances 2020, brief note (protein 0.83 g/kg/day, iron 19 mg, zinc 17 mg adult male)",
+    "url": "https://www.nin.res.in/rdabook/brief_note.pdf",
+    "year": 2020
+  },
+  "msp_kharif_2627": {
+    "title": "Cabinet approves MSP for kharif crops, marketing season 2026-27 (paddy 2441, jowar 4023, cotton 8267; cost paddy 1627, jowar 2682)",
+    "url": "https://www.narendramodi.in/cabinet-approves-minimum-support-prices-msp-for-kharif-crops-for-marketing-season-2026-27",
+    "year": 2026
+  },
+  "msp_rabi_2627": {
+    "title": "Cabinet approves MSP for rabi crops, marketing season 2026-27 (wheat 2585, barley 2150, mustard 6200; cost wheat 1239, barley 1361, mustard 3210)",
+    "url": "https://www.narendramodi.in/cabinet-approves-minimum-support-prices-mspfor-rabi-crops-for-marketing-season-2026-27",
+    "year": 2025
+  },
+  "asg2425": {
+    "title": "Agricultural Statistics at a Glance 2024-25, Tables 2.19, 2.31 to 2.42 (state yields) and 2.73 (state-wise projected cost A2+FL)",
+    "url": "https://nccd.gov.in/uploads/Agricultural_Statisitcs_at_a_Glance_2024_25_11da3cd37d.pdf",
+    "year": 2025
+  },
+  "rbi_hsis_rice": {
+    "title": "RBI Handbook of Statistics on Indian States 2024-25, Table 80 rice yield",
+    "url": "https://website.rbi.org.in/documents/d/rbi/HSIS202425_T80",
+    "year": 2025
+  },
+  "dataful_yield": {
+    "title": "Dataful, state and district wise area, production and yield (DES data)",
+    "url": "https://dataful.in/datasets/21404/",
+    "year": 2025
+  },
+  "paddy_mandi_ap": {
+    "title": "Divi (Avanigadda) APMC, Krishna district, paddy average about 2,350 per quintal",
+    "url": "https://www.kisandeals.com/mandiprices/PADDY(COMMON)/ANDHRA-PRADESH/DIVI-(HQ-AVANIGADDA)-APMC",
+    "year": 2026
+  },
+  "quinoa_price": {
+    "title": "Quinoa prices: Rajasthan buyback 60 per kg; Anantapur crash to 35 to 40 per kg",
+    "url": "https://www.pressreader.com/india/hindustan-times-bathinda/20181209/282127817558969",
+    "year": 2018
+  },
+  "quinoa_yield": {
+    "title": "Quinoa in India, 5 to 15 quintal per ha; ICAR-NIASM trial 6 q/ha",
+    "url": "https://krishijagran.com/agripedia/quinoa-the-ultimate-guide-to-cultivation",
+    "year": 2023
+  },
+  "nasa_power": {
+    "title": "NASA POWER climatology API (AG community), long-term monthly normals",
+    "url": "https://power.larc.nasa.gov/",
+    "year": 2026
+  },
+  "isric_sal": {
+    "title": "ISRIC Global Soil Salinity Map 2016 layer (Ivushkin et al. 2019, Remote Sensing of Environment 231), 250 m, CC BY 4.0",
+    "url": "https://data.isric.org/geonetwork/srv/api/records/c59d0162-a258-4210-af80-777d7929c512",
+    "year": 2019
+  },
+  "cssri_total": {
+    "title": "ICAR-CSSRI: 6.73 million ha salt-affected (3.77 sodic, 2.96 saline); Gujarat 2.22 million ha",
+    "url": "https://de.slideshare.net/ExternalEvents/exploiting-salt-affected-soils-and-poor-quality-waters-for-food-security-in-india",
+    "year": 2019
+  },
+  "cgwb_krishna": {
+    "title": "CGWB Krishna delta report: groundwater salinity in shallow coastal aquifers",
+    "url": "https://www.cgwb.gov.in/sites/default/files/2022-10/krishna-delta.pdf",
+    "year": 2022
+  },
+  "gosaba_soil": {
+    "title": "Raut, Sarangi and Lama, Gosaba soils, EC(1:2) mostly below 4 dS/m, up to 5.8 dS/m in dry season",
+    "url": "https://epubs.icar.org.in/index.php/JISCAR/article/download/90183/38246/245737",
+    "year": 2018
+  },
+  "ramnad_soil": {
+    "title": "Nagaraj et al., management zones in coastal saline soils of Ramanathapuram (ECe by saturated paste)",
+    "url": "https://agris.fao.org/search/es/records/68517894aab9439e79fcc2c1",
+    "year": 2023
+  },
+  "kutch_soil": {
+    "title": "ICAR review, Kutch soils predominantly sandy and saline, about 346 mm rainfall",
+    "url": "https://krishi.icar.gov.in/jspui/bitstream/123456789/10792/1/Reclamation%20and%20Management.pdf",
+    "year": 2019
+  },
+  "kappaphycus": {
+    "title": "Kappaphycus price rise and ice-ice mass mortality, Tamil Nadu",
+    "url": "https://pulitzercenter.org/node/28135",
+    "year": 2023
+  },
+  "sundarbans_seed": {
+    "title": "Visva-Bharati study 184: salt-tolerant rice not available in local seed chain, Sundarbans",
+    "url": "https://www.visvabharati.ac.in/file/Summary-184.pdf",
+    "year": 2017
+  },
+  "seed_rates": {
+    "title": "ICAR package of practices, typical seed rates (kg per ha)",
+    "url": "https://icar.org.in/",
+    "year": 2024
+  },
+  "assumption": {
+    "title": "SaltSense assumption, stated in the app and shown with low confidence",
+    "url": "",
+    "year": 2026
+  },
+  "state_salt": {
+    "title": "Kumar and Sharma (2020), Soil Salinity and Food Security in India, Frontiers in Sustainable Food Systems, Table 2 (NRSA and Associates 1996; Arora and Sharma 2017)",
+    "url": "https://www.frontiersin.org/journals/sustainable-food-systems/articles/10.3389/fsufs.2020.533781/full",
+    "year": 2020
+  },
+  "asg_landuse": {
+    "title": "Agricultural Statistics at a Glance 2024-25, Table 4.5 Agricultural land by type of use (2022-23)",
+    "url": "https://nccd.gov.in/uploads/Agricultural_Statisitcs_at_a_Glance_2024_25_11da3cd37d.pdf",
+    "year": 2025
+  },
+  "eox_s2": {
+    "title": "Sentinel-2 cloudless 2021 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2021), CC BY-NC-SA 4.0",
+    "url": "https://s2maps.eu/",
+    "year": 2021
+  }
 }

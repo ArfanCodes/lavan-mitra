@@ -193,7 +193,7 @@
     const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
     if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
-    const staff = [["desk", "Analysis desk"]];
+    const staff = [["regions", "Regional overview"], ["desk", "Analysis desk"]];
     if (r === "officer" || r === "admin") staff.unshift(["inbox", "Farmer questions"]), staff.push(["tools", "Notices, visits, feedback"]);
     if (r === "planner" || r === "admin") staff.push(["planner", "District planner"]);
     if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
@@ -583,7 +583,7 @@
       try {
         const r = await api("/api/auth/login", { method: "POST", body: { username: u.value, password: p.value } });
         S.user = r.user; S.csrf = r.csrf_token; p.value = "";
-        location.hash = "#" + (S.user.role === "officer" ? "inbox" : S.user.role === "nutrition" ? "nutrition" : S.user.role === "planner" ? "planner" : "desk");
+        location.hash = "#" + (S.user.role === "officer" ? "inbox" : S.user.role === "nutrition" ? "nutrition" : S.user.role === "planner" ? "regions" : "regions");
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
     });
     v.append(h("div", { class: "secHead" }, h("h1", { text: "Officer and government sign in" })), form);
@@ -1010,6 +1010,157 @@
     loadLeaflet.p = new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "/static/vendor/leaflet/leaflet.js"; sc.onload = ok; sc.onerror = bad; document.head.append(sc); });
     return loadLeaflet.p;
   }
+
+
+  // ---------------------------------------------------------------- regional overview: India > State > District > Village
+  const RG = { level: "india", state: null, district: null, season: null };
+  const kha = (v) => (v >= 1000 ? (v / 1000).toFixed(2) + " M ha" : Math.round(v).toLocaleString("en-IN") + " thousand ha");
+  const PRIO = { High: "RISKY", Medium: "OKAY", Low: "SAFE" };
+
+  ROUTES.regions = async (v) => {
+    needUser(["officer", "planner", "nutrition", "admin"]);
+    if (!RG.season) RG.season = S.meta.season_now;
+    const crumbs = h("nav", { class: "drill", "aria-label": "Region level" });
+    const seg = h("div", { class: "seg", style: "max-width:240px" });
+    const body = h("div", { class: "stack" });
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Regional overview" }), seg), crumbs, body);
+
+    function go(level, extra) { Object.assign(RG, { level }, extra || {}); draw(); }
+    function drawCrumbs(stateName, districtName) {
+      const parts = [["india", "India"]];
+      if (RG.state) parts.push(["state", stateName || RG.state]);
+      if (RG.district) parts.push(["district", districtName || RG.district]);
+      if (RG.level === "village") parts.push(["village", "Village"]);
+      crumbs.replaceChildren(...parts.map(([lvl, name], i) => {
+        const last = i === parts.length - 1;
+        const el = last ? h("span", { class: "on", "aria-current": "page", text: name })
+          : h("button", { type: "button", onclick: () => go(lvl, lvl === "india" ? { state: null, district: null } : lvl === "state" ? { district: null } : {}) }, name);
+        return i ? [h("span", { class: "sep", "aria-hidden": "true", text: "›" }), el] : [el];
+      }).flat());
+    }
+    function drawSeason() {
+      seg.replaceChildren(...[["kharif", "Kharif"], ["rabi", "Rabi"]].map(([k, n]) => h("button", { type: "button", "aria-pressed": String(RG.season === k), onclick: () => { RG.season = k; drawSeason(); draw(); } }, n)));
+    }
+    async function draw() {
+      body.replaceChildren(h("div", { class: "skel" }));
+      try {
+        if (RG.level === "india") await drawIndia();
+        else if (RG.level === "state") await drawState();
+        else if (RG.level === "district") await drawDistrict();
+        else await drawVillage();
+      } catch (e) { body.replaceChildren(h("div", { class: "disc", text: e.message })); }
+    }
+
+    async function drawIndia() {
+      drawCrumbs();
+      const [d, m] = await Promise.all([api("/api/regions/india"), api("/api/regions/schemes?season=" + RG.season)]);
+      const mapEl = h("div", { id: "map", role: "region", "aria-label": "Salt-affected land by state" });
+      const tb = h("tbody", null, d.states.map((st) => h("tr", { tabindex: "0", style: "cursor:pointer", onclick: () => go("state", { state: st.code }), onkeydown: (e) => e.key === "Enter" && go("state", { state: st.code }) },
+        h("td", null, h("b", { text: st.name }), st.covered_districts ? h("div", { class: "note", text: st.covered_districts + " district" + (st.covered_districts > 1 ? "s" : "") + " with crop detail" }) : null),
+        h("td", { class: "r num", text: Math.round(st.salt_kha.saline).toLocaleString("en-IN") }), h("td", { class: "r num", text: Math.round(st.salt_kha.sodic).toLocaleString("en-IN") }),
+        h("td", { class: "r num" }, h("b", { text: Math.round(st.salt_kha.total).toLocaleString("en-IN") })),
+        h("td", { class: "r num", text: st.salt_share_of_area_pct + "%" }),
+        h("td", { class: "r num", text: Math.round(st.underused.kha).toLocaleString("en-IN") + " (" + st.underused.share_of_agri_land_pct + "%)" }))));
+      body.replaceChildren(
+        h("div", { class: "summary-line" }, h("b", { text: kha(d.salt_kha.total) }), " salt-affected · ", kha(d.salt_kha.saline), " saline · ", kha(d.salt_kha.sodic), " sodic · projected " + d.projected_2050_mha + " M ha by 2050"),
+        mapEl,
+        h("div", { class: "legend" }, h("span", { text: "Circle size: salt-affected area. Tap a state to open it." })),
+        h("div", { class: "panel" }, h("h3", { text: "States (thousand hectares)" }), h("div", { class: "in" },
+          h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, ["State", "Saline", "Sodic", "Total salt-affected", "Share of state area", "Underused farmland (fallow + cultivable waste)"].map((x, i) => h("th", { class: i ? "r" : null, text: x })))), tb)),
+          h("div", { class: "note", style: "margin-top:8px", text: d.notes.salt + " " + d.notes.land + " " + d.notes.underused }))),
+        schemeMatrix(m));
+      const map = await satMap(mapEl, 22, 80, 4.4).catch(() => null);
+      if (map) {
+        const mx = Math.max(...d.states.map((s2) => s2.salt_kha.total));
+        for (const st of d.states) {
+          L.circleMarker([st.lat, st.lon], { radius: 6 + 26 * Math.sqrt(st.salt_kha.total / mx), color: "#F08A24", weight: 2, fillColor: "#F08A24", fillOpacity: 0.35 })
+            .addTo(map).bindTooltip(st.name + ": " + kha(st.salt_kha.total)).on("click", () => go("state", { state: st.code }));
+        }
+      }
+    }
+
+    function schemeMatrix(m) {
+      const keys = Object.keys(m.schemes);
+      return h("div", { class: "panel" }, h("h3", { text: "Scheme targeting by district (" + (RG.season === "kharif" ? "Kharif" : "Rabi") + ")" }), h("div", { class: "in stack" },
+        h("div", { class: "tbl" }, h("table", null,
+          h("thead", null, h("tr", null, h("th", { text: "District" }), keys.map((k) => h("th", { text: m.schemes[k].split(" (")[0] })))),
+          h("tbody", null, m.rows.map((r) => h("tr", null, h("td", null, h("button", { class: "linkbtn", type: "button", onclick: () => { const st = districtById(r.district); go("district", { state: stateCodeOf(r.district), district: r.district }); } }, r.name)),
+            keys.map((k) => { const c = r.schemes[k]; return h("td", null, c ? h("span", { class: "lbl " + PRIO[c.priority], title: c.reason, text: c.priority }) : h("span", { class: "note", text: "–" })); })))))),
+        h("div", { class: "note", text: m.note })));
+    }
+    function stateCodeOf(did) { return { krishna: "AP", wgodavari: "AP", ramnad: "TN", s24pgs: "WB", kachchh: "GJ" }[did]; }
+
+    async function drawState() {
+      const st = await api(`/api/regions/state/${RG.state}?season=${RG.season}`);
+      drawCrumbs(st.name);
+      const mapEl = h("div", { class: "satmap", role: "region", "aria-label": st.name + " map" });
+      const land = st.land_kha;
+      const row = (label, val) => h("tr", null, h("td", { text: label }), h("td", { class: "r num", text: Math.round(val).toLocaleString("en-IN") }));
+      body.replaceChildren(
+        h("div", { class: "grid2" },
+          h("div", { class: "panel" }, h("h3", { text: "Salt-affected land (thousand ha)" }), h("div", { class: "in" }, h("table", null, h("tbody", null,
+            row("Saline", st.salt_kha.saline), row("Sodic", st.salt_kha.sodic), h("tr", null, h("td", null, h("b", { text: "Total" })), h("td", { class: "r num" }, h("b", { text: Math.round(st.salt_kha.total).toLocaleString("en-IN") }))))))),
+          h("div", { class: "panel" }, h("h3", { text: "Farmland use, 2022-23 (thousand ha)" }), h("div", { class: "in" }, h("table", null, h("tbody", null,
+            row("Net sown area", land.net_sown), row("Current fallow", land.fallow_current), row("Other fallow", land.fallow_other), row("Cultivable waste land", land.culturable_waste),
+            h("tr", null, h("td", null, h("b", { text: "Underused farmland" })), h("td", { class: "r num" }, h("b", { text: Math.round(st.underused.kha).toLocaleString("en-IN") + " (" + st.underused.share_of_agri_land_pct + "%)" })))))))),
+        mapEl,
+        h("div", { class: "panel" }, h("h3", { text: "Districts with crop detail" }), h("div", { class: "in stack" },
+          st.districts.length ? st.districts.map((d) => h("button", { type: "button", class: "q-item", style: "text-align:left;cursor:pointer", onclick: () => go("district", { district: d.id }) },
+            h("div", { class: "row" }, h("b", { text: d.name }), d.best ? h("span", { class: "lbl " + d.best.label, text: d.best.label }) : null),
+            h("div", { text: "Best crop to promote: " + (d.best ? d.best.name + " · typical " + inr(d.best.p50) + " per acre" : "none with price data") }),
+            h("div", { class: "note", text: "Salinity about " + d.salinity.ece + " ± " + d.salinity.sd + " dS/m · " + d.cause })))
+            : [h("div", { class: "disc", text: "District-level crop detail is available for Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. This state shows state-level figures only." })])));
+      const map = await satMap(mapEl, st.lat, st.lon, 6).catch(() => null);
+      if (map) for (const d of st.districts) L.circleMarker([d.lat, d.lon], { radius: 10, color: "#F08A24", weight: 3, fillOpacity: 0.2 }).addTo(map).bindTooltip(d.name).on("click", () => go("district", { district: d.id }));
+    }
+
+    async function drawDistrict() {
+      const d = await api(`/api/regions/district/${RG.district}?season=${RG.season}`);
+      drawCrumbs(d.state, d.name);
+      const mapEl = h("div", { class: "satmap", role: "region", "aria-label": d.name + " from satellite" });
+      const kv = (pairs) => h("dl", { class: "kv" }, pairs.map(([a, b]) => [h("dt", { text: a }), h("dd", { text: b })]).flat());
+      body.replaceChildren(
+        h("div", { class: "grid2" }, mapEl, h("div", { class: "stack" },
+          h("div", { class: "panel" }, h("h3", null, h("span", { text: "Soil salinity" }), h("span", { class: "lbl " + (d.salinity.severity === "Low" ? "SAFE" : d.salinity.severity === "Moderate" ? "OKAY" : "RISKY"), text: d.salinity.severity })),
+            h("div", { class: "in" }, kv([["Estimate", d.salinity.ece + " ± " + d.salinity.sd + " dS/m (ECe)"], ["Confidence", d.salinity.confidence], ["Main cause", d.cause]]), h("div", { class: "note", text: d.salinity.note }))),
+          h("div", { class: "panel" }, h("h3", { text: "Water and climate" }), h("div", { class: "in" }, kv([
+            ["Water source", d.water.default_source], ["Kharif rain", d.water.season_rain_mm.kharif + " mm"], ["Rabi rain", d.water.season_rain_mm.rabi + " mm"],
+            ["Annual rain", d.climate.rain_annual_mm + " mm"], ["Mean temperature", d.climate.temp_mean_c + " °C"], ["Humidity", d.climate.humidity_pct + "%"]]), h("div", { class: "note", text: d.water.note }))))),
+        h("div", { class: "panel" }, h("h3", { text: "Crops compared (" + (RG.season === "kharif" ? "Kharif" : "Rabi") + ")" }), h("div", { class: "in" }, h("div", { class: "tbl" }, h("table", null,
+          h("thead", null, h("tr", null, ["Crop", "Label", "Yield kept", "Typical profit/acre", "Loss chance", "Protein for"].map((x) => h("th", { text: x })))),
+          h("tbody", null, d.crops.map((c) => h("tr", null, h("td", null, h("b", { text: c.name })), h("td", null, h("span", { class: "lbl " + c.label, text: c.label })), h("td", { class: "num", text: c.yield_kept_pct + "%" }),
+            h("td", { class: "num", text: inr(c.p50) }), h("td", { class: "num", text: c.loss_prob === null ? "–" : Math.round(c.loss_prob * 100) + "%" }), h("td", { class: "num", text: c.protein_people + " people/yr" })))))))),
+        h("div", { class: "panel" }, h("h3", { text: "Underused farmland" }), h("div", { class: "in" },
+          h("div", null, h("b", { text: Math.round(d.state_underused.kha).toLocaleString("en-IN") + " thousand ha" }), " in " + d.state + " is fallow or cultivable waste land (" + d.state_underused.share_of_agri_land_pct + "% of farmland)."),
+          h("div", { class: "note", text: d.underused_note }))),
+        h("div", { class: "panel" }, h("h3", { text: "Government schemes that may help here" }), h("div", { class: "in stack" },
+          d.schemes.map((sc) => h("div", { class: "q-item" }, h("div", { class: "row" }, h("span", { class: "lbl " + PRIO[sc.priority], text: sc.priority }), h("b", { text: sc.name })),
+            h("div", { text: sc.reason }), h("div", { class: "note" }, sc.what + " · ", h("a", { href: sc.url, target: "_blank", rel: "noopener noreferrer", text: "Official site" })))),
+          h("div", { class: "note", text: "Suggestions come from this portal's data. Check current guidelines and eligibility with the state department." }))),
+        h("div", null, h("button", { class: "btn btn-o", type: "button", onclick: () => go("village") }, "Inspect a village from satellite")));
+      const map = await satMap(mapEl, d.lat, d.lon, 10, { marker: true }).catch(() => null);
+      if (map) setTimeout(() => map.invalidateSize(), 120);
+    }
+
+    async function drawVillage() {
+      const d = districtById(RG.district);
+      drawCrumbs(d.state, d.name);
+      const mapEl = h("div", { class: "satmap tall", role: "region", "aria-label": "Satellite view, pick a village" });
+      const info = h("div", { class: "disc", text: "Tap a village on the satellite map to mark it." });
+      body.replaceChildren(info, mapEl, h("div", { class: "note", text: "Village-level salinity and land-use data are not publicly available, so a marked village uses " + d.name + " district figures. A soil test at the village gives the most reliable advice." }));
+      const map = await satMap(mapEl, d.lat, d.lon, 12).catch(() => null);
+      if (!map) return;
+      let mk = null;
+      map.on("click", (e) => {
+        if (mk) mk.remove();
+        mk = L.circleMarker(e.latlng, { radius: 9, color: "#F08A24", weight: 3, fillOpacity: 0.2 }).addTo(map);
+        info.replaceChildren(h("b", { text: "Marked point " + e.latlng.lat.toFixed(4) + ", " + e.latlng.lng.toFixed(4) }), " · uses " + d.name + " data: salinity about " + d.salinity.ece + " ± " + d.salinity.sd + " dS/m. ",
+          h("button", { class: "linkbtn", type: "button", onclick: () => go("district") }, "Back to district results"));
+      });
+    }
+
+    drawSeason(); await draw();
+  };
 
   // ---------------------------------------------------------------- nutrition
   ROUTES.nutrition = async (v) => {

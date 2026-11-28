@@ -35,7 +35,7 @@ with sync_playwright() as p:
         pg.on("console", lambda m, r=role: m.type == "error" and errors.append(f"console {r}: {m.text}"))
         pg.goto(U + "/#login"); pg.fill("#l-user", role); pg.fill("#l-pass", pw[role]); pg.click("form button[type=submit]")
         pg.wait_for_timeout(3000); print(f"{role} -> #{start}:", text(pg))
-        pages = {"officer.krishna": ["desk", "tools"], "planner": ["desk", "tools"], "nutrition": ["desk"], "admin": ["desk", "inbox", "tools", "planner", "nutrition"]}[role]
+        pages = {"officer.krishna": ["regions", "desk", "tools"], "planner": ["regions", "desk", "tools"], "nutrition": ["desk"], "admin": ["desk", "inbox", "tools", "planner", "nutrition"]}[role]
         for pgname in pages:
             pg.goto(U + "/#" + pgname); pg.wait_for_timeout(4500); print(f"   {role} #{pgname}:", text(pg, 160))
         c2.close()

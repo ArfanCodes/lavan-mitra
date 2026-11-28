@@ -138,3 +138,18 @@ def test_login_rate_limit():
     c = new_client()
     codes = [c.post("/api/auth/login", json={"username": "ghost", "password": "x"}).status_code for _ in range(12)]
     assert 429 in codes
+
+
+def test_regional_overview_and_schemes():
+    anon = new_client()
+    assert anon.get("/api/regions/india").status_code == 401
+    c = new_client()
+    login(c, "planner", "Planner12345")
+    india = c.get("/api/regions/india").json()
+    assert round(india["salt_kha"]["total"]) == 6727 and len(india["states"]) == 15
+    assert c.get("/api/regions/state/AP?season=kharif").json()["districts"]
+    assert c.get("/api/regions/state/XX").status_code == 400
+    d = c.get("/api/regions/district/ramnad?season=kharif").json()
+    assert d["schemes"] and all(s["reason"] and s["url"].startswith("https://") for s in d["schemes"])
+    assert c.get("/api/regions/district/nowhere").status_code == 400
+    assert len(c.get("/api/regions/schemes?season=rabi").json()["rows"]) == 5

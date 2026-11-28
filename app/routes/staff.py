@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app import db, security
 from app.analysis import crop_mix, explain, multi_year, nutrition_view, planner_summary, seed_demand, sensitivity
 from app.engine import EngineError, LandInput, evaluate, load_data, public as public_result
+from app import regions as reg
 from app.schemas import (ActiveRequest, AdvisoryRequest, DeskRequest, MixRequest, NewUser, PlanRequest, ReplyRequest,
                          SensitivityRequest, VerifyFeedback, VisitRequest)
 
@@ -292,3 +293,34 @@ def audit_log(user: dict = Depends(security.require_roles("admin"))):
     rows = db.query("SELECT a.id, a.action, a.target, a.ip, a.created_at, u.username FROM audit_log a "
                     "LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 300")
     return [dict(r) for r in rows]
+
+
+# ------------------------------------------------------------------ regional overview and scheme targeting
+def _season(season: str) -> str:
+    if season not in ("kharif", "rabi"):
+        raise HTTPException(status_code=400, detail="Bad season")
+    return season
+
+
+@router.get("/regions/india")
+def region_india(user: dict = Depends(security.require_roles(*STAFF))):
+    return reg.india_overview()
+
+
+@router.get("/regions/state/{code}")
+def region_state(code: str, season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
+    if len(code) != 2 or not code.isalpha():
+        raise HTTPException(status_code=400, detail="Bad state code")
+    return _engine(reg.state_view, code.upper(), _season(season))
+
+
+@router.get("/regions/district/{did}")
+def region_district(did: str, season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
+    if did not in load_data()["districts"]:
+        raise HTTPException(status_code=400, detail="Unknown district")
+    return _engine(reg.district_view, did, _season(season))
+
+
+@router.get("/regions/schemes")
+def region_schemes(season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
+    return reg.scheme_matrix(_season(season))

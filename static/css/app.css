@@ -226,3 +226,10 @@ footer .fl{display:flex;flex-wrap:wrap;gap:8px 18px}
 .leaflet-control-layers{font-family:var(--f);font-size:13px;border-radius:8px!important}
 @media (min-width:720px){.steps button{font-size:14px}.satmap{height:340px}}
 .leaflet-control-attribution{font-size:10px!important}
+.drill{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-6px 0 14px;font-size:15px}
+.drill button{background:none;border:0;color:var(--info);font-weight:600;cursor:pointer;padding:4px 2px;text-decoration:underline}
+.drill .on{font-weight:700;color:var(--navy)}.drill .sep{color:var(--muted)}
+.summary-line{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:15px}
+.summary-line b{font-size:19px;color:var(--navy)}
+.linkbtn{background:none;border:0;padding:0;color:var(--info);font-weight:600;cursor:pointer;text-align:left;text-decoration:underline}
+.satmap.tall{height:460px}
