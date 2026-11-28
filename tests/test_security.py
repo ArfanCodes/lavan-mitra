@@ -152,4 +152,4 @@ def test_regional_overview_and_schemes():
     d = c.get("/api/regions/district/ramnad?season=kharif").json()
     assert d["schemes"] and all(s["reason"] and s["url"].startswith("https://") for s in d["schemes"])
     assert c.get("/api/regions/district/nowhere").status_code == 400
-    assert len(c.get("/api/regions/schemes?season=rabi").json()["rows"]) == 5
+    assert len(c.get("/api/regions/schemes?season=rabi").json()["rows"]) == 19

@@ -4,9 +4,18 @@ from __future__ import annotations
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from typing import Annotated
 
-DistrictId = Literal["krishna", "wgodavari", "ramnad", "s24pgs", "kachchh"]
+from pydantic import AfterValidator, BaseModel, Field, field_validator
+
+def _known_district(v: str) -> str:
+    from app.engine import load_data
+    if v not in load_data()["districts"]:
+        raise ValueError("Unknown district")
+    return v
+
+
+DistrictId = Annotated[str, Field(min_length=2, max_length=30, pattern=r"^[a-z0-9]+$"), AfterValidator(_known_district)]
 CropId = Literal["rice", "csr_rice", "wheat", "barley", "jowar", "mustard", "cotton", "quinoa", "salicornia"]
 Season = Literal["kharif", "rabi"]
 Lang = Literal["te", "ta", "bn", "gu", "hi", "en"]

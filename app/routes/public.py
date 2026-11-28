@@ -22,7 +22,7 @@ LANGS = {"te": "తెలుగు", "ta": "தமிழ்", "bn": "বাং�
 def meta():
     data = load_data()
     return {
-        "districts": [{"id": d["id"], "name": d["name"], "local_name": d["local_name"], "state": d["state"],
+        "districts": [{"id": d["id"], "name": d["name"], "local_name": d["local_name"], "state": d["state"], "state_code": d["state_code"],
                        "language": d["language"], "lat": d["lat"], "lon": d["lon"], "cause": d["cause"],
                        "salinity": d["salinity"], "water_default": d["water"]["default_source"],
                        "seasons": {k: {"rain_mm": v["rain_mm"], "months": v["months"]} for k, v in d["seasons"].items()}}

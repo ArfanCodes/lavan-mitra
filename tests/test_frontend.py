@@ -14,7 +14,7 @@ def test_portal_and_assets_served():
 
 def test_meta_has_everything_the_portal_needs():
     m = TestClient(app).get("/api/meta").json()
-    assert len(m["districts"]) == 5 and len(m["crops"]) == 9 and m["season_now"] in ("kharif", "rabi")
+    assert len(m["districts"]) == 19 and len(m["crops"]) == 9 and m["season_now"] in ("kharif", "rabi")
     assert all(d["salinity"]["ece"] > 0 for d in m["districts"])
 
 

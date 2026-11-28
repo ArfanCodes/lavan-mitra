@@ -60,7 +60,8 @@ EN = {
     "per_acre": "per acre", "no_profit_data": "No market price data, so profit cannot be worked out.",
     "footer_note": "Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.",
     "see_satellite": "See your area from satellite", "satellite": "Satellite", "map": "Map",
-    "say_again": "We could not find your district. We now cover Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. Please choose below.",
+    "state": "State", "use_location": "Use my location", "locating": "Finding your location", "location_off": "Location is off. Choose your state and district below.", "nearest_is": "Nearest covered district:", "may_not_fit": "Advice may not fit your land exactly.", "soil_test_optional": "Soil Health Card EC value (optional)", "soil_from_test": "from your soil test", "check_crop": "Check a crop you have in mind", "choose_crop": "Choose a crop",
+    "say_again": "We could not find your district. We cover coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. Please choose below.",
 }
 
 

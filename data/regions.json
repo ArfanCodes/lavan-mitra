@@ -33,7 +33,11 @@
     "agri_land": 12368.0
    },
    "districts": [
-    "kachchh"
+    "kachchh",
+    "bharuch",
+    "bhal",
+    "jamnagar",
+    "bhavnagar"
    ]
   },
   {
@@ -95,7 +99,9 @@
     "agri_land": 5589.0
    },
    "districts": [
-    "s24pgs"
+    "s24pgs",
+    "n24pgs",
+    "pmedinipur"
    ]
   },
   {
@@ -137,7 +143,10 @@
     "agri_land": 8105.0
    },
    "districts": [
-    "ramnad"
+    "ramnad",
+    "nagapattinam",
+    "thoothukudi",
+    "cuddalore"
    ]
   },
   {
@@ -160,7 +169,12 @@
    },
    "districts": [
     "krishna",
-    "wgodavari"
+    "wgodavari",
+    "egodavari",
+    "visakhapatnam",
+    "bapatla",
+    "prakasam",
+    "nellore"
    ]
   },
   {

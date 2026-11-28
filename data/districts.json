@@ -325,6 +325,773 @@
      "mean_max_temp_c": 36.5
     }
    }
+  },
+  {
+   "id": "egodavari",
+   "name": "East Godavari (Kakinada)",
+   "local_name": "తూర్పు గోదావరి (కాకినాడ)",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 16.96,
+   "lon": 82.25,
+   "cause": "Brackish aquaculture and tidal creeks in the Godavari delta",
+   "salinity": {
+    "ece": 5.0,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1225,
+    "temp_mean_c": 27.6,
+    "humidity_pct": 76,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1008
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 127
+    }
+   }
+  },
+  {
+   "id": "visakhapatnam",
+   "name": "Visakhapatnam",
+   "local_name": "విశాఖపట్నం",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 17.69,
+   "lon": 83.22,
+   "cause": "Sea water intrusion in coastal aquifers near the city and coast",
+   "salinity": {
+    "ece": 4.0,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1254,
+    "temp_mean_c": 27.4,
+    "humidity_pct": 76,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1017
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 133
+    }
+   }
+  },
+  {
+   "id": "bapatla",
+   "name": "Bapatla (Guntur coast)",
+   "local_name": "బాపట్ల",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 15.9,
+   "lon": 80.47,
+   "cause": "Sea water intrusion and saline coastal sands",
+   "salinity": {
+    "ece": 5.5,
+    "sd": 3.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1016,
+    "temp_mean_c": 28.2,
+    "humidity_pct": 71,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 809
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 139
+    }
+   }
+  },
+  {
+   "id": "prakasam",
+   "name": "Prakasam (Ongole)",
+   "local_name": "ప్రకాశం (ఒంగోలు)",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 15.5,
+   "lon": 80.05,
+   "cause": "Low rainfall, saline groundwater and shrimp farming",
+   "salinity": {
+    "ece": 6.0,
+    "sd": 3.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "borewell",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 875,
+    "temp_mean_c": 28.3,
+    "humidity_pct": 69,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 639
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 176
+    }
+   }
+  },
+  {
+   "id": "nellore",
+   "name": "Nellore",
+   "local_name": "నెల్లూరు",
+   "state": "Andhra Pradesh",
+   "state_code": "AP",
+   "language": "te",
+   "lat": 14.44,
+   "lon": 79.99,
+   "cause": "Shrimp ponds and sea water in shallow groundwater",
+   "salinity": {
+    "ece": 5.5,
+    "sd": 3.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1006,
+    "temp_mean_c": 28.4,
+    "humidity_pct": 70,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 623
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 328
+    }
+   }
+  },
+  {
+   "id": "nagapattinam",
+   "name": "Nagapattinam",
+   "local_name": "நாகப்பட்டினம்",
+   "state": "Tamil Nadu",
+   "state_code": "TN",
+   "language": "ta",
+   "lat": 10.77,
+   "lon": 79.84,
+   "cause": "Sea water flooding (2004 tsunami, cyclones) and tidal intrusion in the Cauvery delta tail",
+   "salinity": {
+    "ece": 5.5,
+    "sd": 3.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1051,
+    "temp_mean_c": 28.3,
+    "humidity_pct": 75,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "AUG",
+      "SEP",
+      "OCT",
+      "NOV",
+      "DEC"
+     ],
+     "rain_mm": 764
+    },
+    "rabi": {
+     "months": [
+      "JAN",
+      "FEB",
+      "MAR",
+      "APR"
+     ],
+     "rain_mm": 93
+    }
+   }
+  },
+  {
+   "id": "thoothukudi",
+   "name": "Thoothukudi",
+   "local_name": "தூத்துக்குடி",
+   "state": "Tamil Nadu",
+   "state_code": "TN",
+   "language": "ta",
+   "lat": 8.76,
+   "lon": 78.13,
+   "cause": "Dry climate, salt pans and saline groundwater",
+   "salinity": {
+    "ece": 7.0,
+    "sd": 3.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1053,
+    "temp_mean_c": 27.9,
+    "humidity_pct": 74,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "AUG",
+      "SEP",
+      "OCT",
+      "NOV",
+      "DEC"
+     ],
+     "rain_mm": 681
+    },
+    "rabi": {
+     "months": [
+      "JAN",
+      "FEB",
+      "MAR",
+      "APR"
+     ],
+     "rain_mm": 132
+    }
+   }
+  },
+  {
+   "id": "cuddalore",
+   "name": "Cuddalore",
+   "local_name": "கடலூர்",
+   "state": "Tamil Nadu",
+   "state_code": "TN",
+   "language": "ta",
+   "lat": 11.75,
+   "lon": 79.75,
+   "cause": "Sea water intrusion into coastal aquifers",
+   "salinity": {
+    "ece": 4.5,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "borewell",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1153,
+    "temp_mean_c": 28.1,
+    "humidity_pct": 75,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "AUG",
+      "SEP",
+      "OCT",
+      "NOV",
+      "DEC"
+     ],
+     "rain_mm": 869
+    },
+    "rabi": {
+     "months": [
+      "JAN",
+      "FEB",
+      "MAR",
+      "APR"
+     ],
+     "rain_mm": 75
+    }
+   }
+  },
+  {
+   "id": "n24pgs",
+   "name": "North 24 Parganas (Hingalganj)",
+   "local_name": "উত্তর ২৪ পরগনা (হিঙ্গলগঞ্জ)",
+   "state": "West Bengal",
+   "state_code": "WB",
+   "language": "bn",
+   "lat": 22.45,
+   "lon": 88.9,
+   "cause": "Cyclone surges and tidal rivers on the Sundarbans fringe",
+   "salinity": {
+    "ece": 5.5,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1718,
+    "temp_mean_c": 25.9,
+    "humidity_pct": 74,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1396
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 107
+    }
+   }
+  },
+  {
+   "id": "pmedinipur",
+   "name": "Purba Medinipur (Contai)",
+   "local_name": "পূর্ব মেদিনীপুর (কাঁথি)",
+   "state": "West Bengal",
+   "state_code": "WB",
+   "language": "bn",
+   "lat": 21.78,
+   "lon": 87.75,
+   "cause": "Coastal saline soils and tidal flooding",
+   "salinity": {
+    "ece": 5.0,
+    "sd": 2.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1647,
+    "temp_mean_c": 25.9,
+    "humidity_pct": 75,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1337
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 102
+    }
+   }
+  },
+  {
+   "id": "bharuch",
+   "name": "Bharuch",
+   "local_name": "ભરૂચ",
+   "state": "Gujarat",
+   "state_code": "GJ",
+   "language": "gu",
+   "lat": 21.7,
+   "lon": 72.98,
+   "cause": "Inherently saline coastal soils and tidal ingress along the Narmada estuary",
+   "salinity": {
+    "ece": 7.0,
+    "sd": 3.5,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "canal",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 1382,
+    "temp_mean_c": 27.5,
+    "humidity_pct": 57,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 1362
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 15
+    }
+   }
+  },
+  {
+   "id": "bhal",
+   "name": "Ahmedabad (Bhal region)",
+   "local_name": "અમદાવાદ (ભાલ)",
+   "state": "Gujarat",
+   "state_code": "GJ",
+   "language": "gu",
+   "lat": 22.25,
+   "lon": 72.19,
+   "cause": "Flat, poorly drained Bhal plains with saline groundwater",
+   "salinity": {
+    "ece": 9.0,
+    "sd": 4.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "rainfed",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 843,
+    "temp_mean_c": 27.6,
+    "humidity_pct": 52,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 825
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 11
+    }
+   }
+  },
+  {
+   "id": "jamnagar",
+   "name": "Jamnagar",
+   "local_name": "જામનગર",
+   "state": "Gujarat",
+   "state_code": "GJ",
+   "language": "gu",
+   "lat": 22.47,
+   "lon": 70.06,
+   "cause": "Salinity ingress along the Saurashtra coast from over-drawn aquifers",
+   "salinity": {
+    "ece": 7.5,
+    "sd": 4.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "borewell",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 640,
+    "temp_mean_c": 26.7,
+    "humidity_pct": 64,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 624
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 10
+    }
+   }
+  },
+  {
+   "id": "bhavnagar",
+   "name": "Bhavnagar",
+   "local_name": "ભાવનગર",
+   "state": "Gujarat",
+   "state_code": "GJ",
+   "language": "gu",
+   "lat": 21.76,
+   "lon": 72.15,
+   "cause": "Salinity ingress along the Saurashtra coast from over-drawn aquifers",
+   "salinity": {
+    "ece": 7.5,
+    "sd": 4.0,
+    "confidence": "low",
+    "source_label": "regional estimate",
+    "sources": [],
+    "note": "No published district ECe survey found; regional estimate. Replace with a soil test."
+   },
+   "water": {
+    "default_source": "borewell",
+    "note": "District default; officers can change the water source and enter water EC.",
+    "sources": []
+   },
+   "seed_gaps": [],
+   "buyer_adj": {},
+   "climate": {
+    "rain_annual_mm": 806,
+    "temp_mean_c": 27.6,
+    "humidity_pct": 51,
+    "source": "NASA POWER climatology (AG community), long-term monthly normals",
+    "retrieved": "2026-11-28"
+   },
+   "seasons": {
+    "kharif": {
+     "months": [
+      "JUN",
+      "JUL",
+      "AUG",
+      "SEP",
+      "OCT"
+     ],
+     "rain_mm": 789
+    },
+    "rabi": {
+     "months": [
+      "NOV",
+      "DEC",
+      "JAN",
+      "FEB",
+      "MAR"
+     ],
+     "rain_mm": 11
+    }
+   }
   }
  ]
 }

@@ -76,7 +76,7 @@ def test_mix_and_plans_and_views():
     assert m["mix"]["loss_prob"] <= max(m["only_a"]["loss_prob"], m["only_b"]["loss_prob"])
     plans = multi_year(LandInput(district_id="krishna"), 3)
     assert plans and all(p["years"] == 3 for p in plans)
-    assert len(planner_summary("kharif")) == 5
+    assert len(planner_summary("kharif")) == 19
     assert nutrition_view("krishna")[0]["protein_people"] >= 0
     assert seed_demand("csr_rice", 1000)["seed_tonnes"] == 50.0
     assert sensitivity(LandInput(district_id="krishna"), "csr_rice")

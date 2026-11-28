@@ -74,6 +74,11 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.getAttribute("data-i18n"))));
   }
   const cropName = (id) => t("crop_" + id);
+  function haversine(a1, o1, a2, o2) {
+    const r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
+    const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(x));
+  }
   const districtById = (id) => S.meta.districts.find((d) => d.id === id);
   // Show the local-script name only to people reading that language; everyone else sees the English name.
   const dName = (d) => (S.lang === d.language ? d.local_name + " · " + d.name : d.name);
@@ -173,6 +178,20 @@
     ramnad: ["ramanathapuram", "ramnad", "rameswaram", "ராமநாதபுரம்", "இராமநாதபுரம்", "ராம்நாட்", "ராமேஸ்வரம்", "रामनाथपुरम"],
     s24pgs: ["sundarban", "parganas", "gosaba", "সুন্দরবন", "পরগনা", "গোসাবা", "সুন্দরবনে", "सुंदरबन", "परगना"],
     kachchh: ["kutch", "kachchh", "bhuj", "કચ્છ", "ભુજ", "कच्छ", "भुज"],
+    egodavari: ["east godavari", "kakinada", "తూర్పు గోదావరి", "కాకినాడ", "काकीनाडा"],
+    visakhapatnam: ["visakhapatnam", "vizag", "vishakhapatnam", "విశాఖపట్నం", "విశాఖ", "विशाखापट्टनम", "विशाखापत्तनम"],
+    bapatla: ["bapatla", "guntur", "బాపట్ల", "గుంటూరు", "बापटला", "गुंटूर"],
+    prakasam: ["prakasam", "ongole", "ప్రకాశం", "ఒంగోలు", "ओंगोल"],
+    nellore: ["nellore", "నెల్లూరు", "नेल्लोर", "நெல்லூர்"],
+    nagapattinam: ["nagapattinam", "nagai", "நாகப்பட்டினம்", "நாகை", "नागपट्टिनम"],
+    thoothukudi: ["thoothukudi", "tuticorin", "தூத்துக்குடி", "तूतीकोरिन", "थूथुकुडी"],
+    cuddalore: ["cuddalore", "கடலூர்", "कडलूर"],
+    n24pgs: ["north 24", "hingalganj", "sandeshkhali", "basirhat", "উত্তর ২৪", "হিঙ্গলগঞ্জ", "সন্দেশখালি", "বসিরহাট"],
+    pmedinipur: ["medinipur", "midnapore", "contai", "kanthi", "মেদিনীপুর", "কাঁথি", "मेदिनीपुर"],
+    bharuch: ["bharuch", "broach", "ભરૂચ", "भरूच"],
+    bhal: ["bhal", "dholera", "ahmedabad", "ભાલ", "ધોલેરા", "અમદાવાદ", "अहमदाबाद"],
+    jamnagar: ["jamnagar", "જામનગર", "जामनगर"],
+    bhavnagar: ["bhavnagar", "ભાવનગર", "भावनगर"],
   };
   const CROP_WORDS = {
     rice: ["rice", "paddy", "వరి", "బియ్యం", "நெல்", "அரிசி", "ধান", "চাল", "ડાંગર", "ચોખા", "धान", "चावल"],
@@ -183,7 +202,11 @@
   };
   function matchLand(text) {
     const low = (text || "").toLowerCase();
-    const find = (dict) => Object.keys(dict).find((k) => dict[k].some((w) => low.includes(w.toLowerCase())));
+    const find = (dict) => {
+      let hit = null, len = 0;
+      for (const k of Object.keys(dict)) for (const w of dict[k]) if (low.includes(w.toLowerCase()) && w.length > len) { hit = k; len = w.length; }
+      return hit;
+    };
     return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS) };
   }
 
@@ -323,24 +346,54 @@
       } catch (e) { toast(t("mic_blocked")); }
     });
 
+    const states = [...new Map(S.meta.districts.map((d) => [d.state_code, d.state])).entries()];
+    const stSel = h("select", { id: "f-state" }, states.map(([code, name]) => h("option", { value: code }, name)));
     const dSel = h("select", { id: "f-district" });
-    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, dName(d)));
-    dSel.addEventListener("change", () => (f.district = dSel.value));
+    function fillDistricts() {
+      dSel.replaceChildren(...S.meta.districts.filter((d) => d.state_code === stSel.value).map((d) => h("option", { value: d.id }, dName(d))));
+      if (!S.meta.districts.some((d) => d.id === f.district && d.state_code === stSel.value)) f.district = dSel.value;
+      dSel.value = f.district;
+    }
+    stSel.value = districtById(f.district).state_code;
+    fillDistricts();
+    stSel.addEventListener("change", () => { fillDistricts(); f.advice = null; });
+    dSel.addEventListener("change", () => { f.district = dSel.value; f.advice = null; });
+    const locNote = h("div", { class: "note", role: "status" });
+    const locBtn = h("button", { class: "btn btn-o btn-s", type: "button" }, t("use_location"));
+    locBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) { locNote.textContent = t("location_off"); return; }
+      locNote.textContent = t("locating");
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude: la, longitude: lo } = pos.coords;
+        let best = null, bestKm = 1e9;
+        for (const d of S.meta.districts) {
+          const km = haversine(la, lo, d.lat, d.lon);
+          if (km < bestKm) { bestKm = km; best = d; }
+        }
+        f.district = best.id; f.advice = null; stSel.value = best.state_code; fillDistricts();
+        locNote.textContent = bestKm > 60 ? t("nearest_is") + " " + dName(best) + " (" + Math.round(bestKm) + " km). " + t("may_not_fit") : t("district") + ": " + dName(best);
+      }, () => { locNote.textContent = t("location_off"); }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+    });
+    const soil = h("input", { id: "f-soil", type: "number", min: "0", max: "40", step: "0.1", inputmode: "decimal", value: f.soil_ec ?? "", placeholder: "0.0" });
+    soil.addEventListener("change", () => { f.soil_ec = soil.value === "" ? null : Number(soil.value); f.advice = null; });
     const sSel = h("select", { id: "f-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
     sSel.value = f.season; sSel.addEventListener("change", () => (f.season = sSel.value));
     const cropsBox = h("div", { class: "crops", role: "group", "aria-label": t("grows_now") });
-    const cropBtns = ["rice", "cotton", "jowar"].map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.crop === id), onclick: () => { f.crop = id; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id))); } }, cropName(id)));
-    cropBtns.forEach((b, i) => (b.dataset.id = ["rice", "cotton", "jowar"][i]));
+    const NOW = ["rice", "cotton", "jowar", "wheat", "mustard"];
+    const cropBtns = NOW.map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.crop === id), onclick: () => { f.crop = id; f.advice = null; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id))); } }, cropName(id)));
+    cropBtns.forEach((b, i) => (b.dataset.id = NOW[i]));
     cropsBox.append(...cropBtns);
-    function syncManual() { dSel.value = f.district; cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); }
+    function syncManual() { stSel.value = districtById(f.district).state_code; fillDistricts(); cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); }
 
     v.append(
       h("div", { class: "card center" }, h("h2", { text: t("tap_speak") }), mic, state, heardBox),
       h("div", { class: "or", text: t("or_choose") }),
-      h("div", { class: "card" }, h("div", { class: "form two" },
+      h("div", { class: "card" }, h("div", { class: "row", style: "margin-bottom:12px" }, locBtn, locNote), h("div", { class: "form two" },
+        h("div", null, h("label", { for: "f-state", text: t("state") }), stSel),
         h("div", null, h("label", { for: "f-district", text: t("district") }), dSel),
         h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
-        h("div", null, h("label", { text: t("grows_now") }), cropsBox)),
+        h("div", null, h("label", { for: "f-soil", text: t("soil_test_optional") }), soil),
+        h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox)),
         h("div", { class: "rowacts" },
           h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
           h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("next")))));
@@ -348,13 +401,14 @@
 
   function adviceStep3(v) {
     const f = S.f; const d = districtById(f.district);
-    const level = d.salinity.ece >= 8 ? t("high") : d.salinity.ece >= 4 ? t("medium") : t("low");
+    const ece = f.soil_ec != null ? f.soil_ec * 2.2 : d.salinity.ece;
+    const level = ece >= 8 ? t("high") : ece >= 4 ? t("medium") : t("low");
     v.append(h("div", { class: "card" }, h("h2", { text: t("is_this_right") }),
       h("dl", { class: "kv", style: "font-size:18px" },
         h("dt", { text: t("land") }), h("dd", { text: dName(d) + " · " + d.state }),
         h("dt", { text: t("grows_now") }), h("dd", { text: cropName(f.crop) }),
         h("dt", { text: t("season") }), h("dd", { text: t(f.season) }),
-        h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + t("district_estimate") })),
+        h("dt", { text: t("salt_level") }), h("dd", { text: level + " · " + (f.soil_ec != null ? t("soil_from_test") : t("district_estimate")) })),
       h("div", { class: "rowacts" },
         h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 4; f.showMore = false; f.advice = null; route(); } }, t("yes_show")),
         h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 2; route(); } }, t("change")))));
@@ -380,7 +434,7 @@
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
-    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season } });
+    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(f.soil_ec != null ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : {}) } });
     const res = f.advice; holder.remove();
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
     const best = list[0]; const cur = res.crops.find((c) => c.is_current);
@@ -429,6 +483,25 @@
     }
     v.append(h("div", { class: "card", style: "margin-top:14px" },
       h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.showMore = !f.showMore; more.hidden = !f.showMore; } }, t("other_options")), more));
+    const pick = h("select", { id: "f-pick" }, h("option", { value: "" }, t("choose_crop")), res.crops.map((c) => h("option", { value: c.id }, cropName(c.id))));
+    const pickOut = h("div");
+    pick.addEventListener("change", async () => {
+      const c = res.crops.find((x) => x.id === pick.value);
+      pickOut.replaceChildren();
+      if (!c) return;
+      const p2 = c.profit_acre;
+      const lines = c.reasons.concat(c.cautions).slice(0, 5);
+      const ul = h("ul", null, lines.map((x) => h("li", { text: x })));
+      const say = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+      const sentence = cropEn(c.id) + ". " + (p2.p50 === null ? "No market price data." : `About ${Math.round(p2.p10 / 1000)} to ${Math.round(p2.p90 / 1000)} thousand rupees profit per acre. This is a ${c.label.toLowerCase()} choice. `) + lines.slice(0, 2).join(" ");
+      say.addEventListener("click", () => speak(sentence, say));
+      pickOut.append(h("div", { class: "alt", style: "border-top:0" }, h("div", null,
+        h("div", { class: "nm", text: cropName(c.id) + (c.in_season ? "" : " · " + t(f.season === "kharif" ? "rabi" : "kharif")) }),
+        h("div", { class: "num", text: p2.p50 === null ? t("no_profit_data") : inr(p2.p10) + " " + t("to") + " " + inr(p2.p90) + " " + t("per_acre") })),
+        h("span", { class: "lbl " + c.label, text: t(c.label) })), h("div", { class: "why" }, ul), h("div", { class: "rowacts" }, say));
+      const tr = await translateList(lines); ul.replaceChildren(...tr.map((x) => h("li", { text: x })));
+    });
+    v.append(h("div", { class: "card stack", style: "margin-top:14px" }, h("label", { for: "f-pick", text: t("check_crop") }), pick, pickOut));
     v.append(h("div", { class: "rowacts" },
       h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
       h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; f.advice = null; route(); } }, t("start_again"))));
@@ -1088,7 +1161,7 @@
             keys.map((k) => { const c = r.schemes[k]; return h("td", null, c ? h("span", { class: "lbl " + PRIO[c.priority], title: c.reason, text: c.priority }) : h("span", { class: "note", text: "–" })); })))))),
         h("div", { class: "note", text: m.note })));
     }
-    function stateCodeOf(did) { return { krishna: "AP", wgodavari: "AP", ramnad: "TN", s24pgs: "WB", kachchh: "GJ" }[did]; }
+    function stateCodeOf(did) { return districtById(did).state_code; }
 
     async function drawState() {
       const st = await api(`/api/regions/state/${RG.state}?season=${RG.season}`);
@@ -1109,7 +1182,7 @@
             h("div", { class: "row" }, h("b", { text: d.name }), d.best ? h("span", { class: "lbl " + d.best.label, text: d.best.label }) : null),
             h("div", { text: "Best crop to promote: " + (d.best ? d.best.name + " · typical " + inr(d.best.p50) + " per acre" : "none with price data") }),
             h("div", { class: "note", text: "Salinity about " + d.salinity.ece + " ± " + d.salinity.sd + " dS/m · " + d.cause })))
-            : [h("div", { class: "disc", text: "District-level crop detail is available for Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. This state shows state-level figures only." })])));
+            : [h("div", { class: "disc", text: "District-level crop detail is available for coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. This state shows state-level figures only." })])));
       const map = await satMap(mapEl, st.lat, st.lon, 6).catch(() => null);
       if (map) for (const d of st.districts) L.circleMarker([d.lat, d.lon], { radius: 10, color: "#F08A24", weight: 3, fillOpacity: 0.2 }).addTo(map).bindTooltip(d.name).on("click", () => go("district", { district: d.id }));
     }
