@@ -131,7 +131,7 @@ def health():
 app.mount("/static", StaticFiles(directory=str(config.STATIC_DIR)), name="static")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(str(config.STATIC_DIR / "index.html"), headers={"Cache-Control": "no-cache"})
 

@@ -359,6 +359,8 @@
     const sentence = adviceSentence(best, cur);
     listenBtn.addEventListener("click", () => speak(sentence, listenBtn));
     const wa = "https://wa.me/?text=" + encodeURIComponent("SaltSense: " + sentence);
+    const seedDd = h("dd", { text: best.seed.label }), buyerDd = h("dd", { text: best.buyer.label });
+    translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
     v.append(h("div", { class: "best" },
       h("div", { class: "top", text: t("best_crop") + " · " + d.local_name }),
@@ -369,8 +371,8 @@
         h("div", { class: "row", style: "margin-top:12px" }, h("span", { class: "lbl " + best.label, text: t(best.label) }),
           p.better_than_now !== null ? h("span", { style: "font-weight:600", text: t("better_than_now", { n: p.better_than_now }) }) : null),
         h("dl", { class: "kv" },
-          h("dt", { text: t("seed") }), h("dd", { text: best.seed.label }),
-          h("dt", { text: t("buyer") }), h("dd", { text: best.buyer.label }),
+          h("dt", { text: t("seed") }), seedDd,
+          h("dt", { text: t("buyer") }), buyerDd,
           h("dt", { text: t("now") }), h("dd", { class: "num", text: cropName(cur.id) + ": " + inr(cur.profit_acre.p50) + " " + t("typical") }),
           h("dt", { text: t("how_sure") }), h("dd", null, h("span", { class: "conf " + best.confidence, text: best.confidence }))),
         h("div", { class: "rowacts" }, listenBtn,
