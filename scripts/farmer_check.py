@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.goto(U + "/#advice", wait_until="networkidle"); pg.reload(wait_until="networkidle"); pg.click("button.lang[lang=en]")
     pg.click("text=Use my location"); pg.wait_for_timeout(2500)
     print("location ->", pg.input_value("#f-state"), pg.input_value("#f-district"))
-    pg.click("button.cropb >> text=Cotton"); pg.click(".salt-opts .cropb[data-id=card]"); pg.fill("#f-soil", "3.5")
+    pg.select_option("#f-season", "kharif"); pg.click("button.cropb >> text=Cotton"); pg.click(".salt-opts .cropb[data-id=card]"); pg.fill("#f-soil", "3.5")
     pg.click(".card .rowacts .btn-p"); pg.wait_for_selector(".kv")
     print("confirm:", " ".join(pg.inner_text(".kv").split()))
     pg.click(".rowacts .btn-p >> nth=0"); pg.wait_for_selector(".best .crop", timeout=20000)
