@@ -64,6 +64,14 @@ EN = {
     "all_risky": "Every crop looks risky on this land this season, mainly from too little water or high salt. Ask an officer before planting.",
     "services": "Services", "view_all": "View all", "coverage": "Districts covered", "your_land": "Your land", "filled_in": "We filled in:", "check_and_next": "Check the boxes and tap Next.",
     "say_again": "We could not find your district. We cover coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. Please choose below.",
+    "choose_state": "Choose state", "choose_district": "Choose district", "choose_season": "Choose season",
+    "need_district": "Choose your state and district.", "need_season": "Choose the season.", "need_crop": "Choose what you grow now.",
+    "salt_in_soil": "Salt in your soil",
+    "sal_c0": "Not salty", "sal_c1": "Slightly salty", "sal_c2": "Moderately salty", "sal_c3": "Strongly salty", "sal_c4": "Very strongly salty",
+    "based_on": "Based on", "why_salty": "Why it is salty here",
+    "crop_at_salt": "Your current crop at this salt", "of_normal_harvest": "of normal harvest",
+    "add_soil_test": "Add your Soil Health Card value for an exact answer",
+    "crops_vs_salt": "How each crop handles this salt", "salt_limit": "Salt limit", "half_lost_at": "Salt that halves the harvest",
 }
 
 
@@ -92,7 +100,11 @@ def main():
                 out[lang][k] = cache[ck]
             print(lang, "done")
             CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
-    OVERRIDES = {"ta": {"SAFE": "பாதுகாப்பானது", "RISKY": "ஆபத்தானது", "OKAY": "பரவாயில்லை"}}
+    OVERRIDES = {"ta": {"SAFE": "பாதுகாப்பானது", "RISKY": "ஆபத்தானது", "OKAY": "பரவாயில்லை", "sal_c4": "மிக அதிக உப்புத்தன்மை"},
+                 "te": {"sal_c0": "ఉప్పు లేదు", "sal_c1": "కొద్దిగా ఉప్పు", "sal_c2": "మధ్యస్థ ఉప్పు", "sal_c3": "ఎక్కువ ఉప్పు", "sal_c4": "చాలా ఎక్కువ ఉప్పు"},
+                 "bn": {"sal_c0": "লবণাক্ত নয়", "sal_c1": "সামান্য লবণাক্ত", "sal_c2": "মাঝারি লবণাক্ত", "sal_c3": "বেশি লবণাক্ত", "sal_c4": "অত্যন্ত লবণাক্ত", "salt_in_soil": "আপনার মাটিতে লবণ", "crop_at_salt": "এই লবণে আপনার বর্তমান ফসল"},
+                 "gu": {"sal_c3": "વધુ ખારું", "sal_c4": "અતિ ખારું"},
+                 "hi": {"sal_c3": "तेज़ नमकीन", "sal_c4": "अत्यधिक नमकीन"}}
     for lang, kv in OVERRIDES.items():
         out[lang].update(kv)
     for lang in out:  # keep brand names and placeholders intact

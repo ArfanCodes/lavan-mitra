@@ -281,7 +281,7 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
     return {
         "id": cid, "name": crop["name"], "group": crop["group"], "label": label,
         "is_current": cid == current["crop"]["id"], "in_season": r["in_season"], "grown_here": r["grown_here"],
-        "yield_kept_pct": rel_pct, "water_ok_pct": round(r["mean_wfac"] * 100), "water_mode": r["water_mode"],
+        "salt_limit": t, "salt_half": round(t + 50.0 / crop["salt"]["slope"], 1), "yield_kept_pct": rel_pct, "water_ok_pct": round(r["mean_wfac"] * 100), "water_mode": r["water_mode"],
         "profit_acre": summary, "buyer": r["buyer"], "seed": r["seed"],
         "nutrition": {k: (round(v, 1) if v is not None else None) for k, v in r["people"].items()},
         "harvest_kg_acre": round(r["harvest_kg_acre"]),
