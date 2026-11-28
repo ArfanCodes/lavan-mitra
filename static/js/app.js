@@ -207,7 +207,8 @@
       for (const k of Object.keys(dict)) for (const w of dict[k]) if (low.includes(w.toLowerCase()) && w.length > len) { hit = k; len = w.length; }
       return hit;
     };
-    return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS) };
+    const SEASON_WORDS = { kharif: ["kharif", "monsoon", "ఖరీఫ్", "వానాకాలం", "கரீப்", "খরিফ", "ખરીફ", "खरीफ"], rabi: ["rabi", "winter", "రబీ", "யாசங்கம்", "ரபி", "রবি", "રવિ", "रबी"] };
+    return { district: find(DISTRICT_WORDS), crop: find(CROP_WORDS), season: find(SEASON_WORDS) };
   }
 
   // ------------------------------------------------------------------ chrome: menu, who, ticker
@@ -216,9 +217,9 @@
     const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
     if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
-    const staff = [["regions", "Regional overview"], ["desk", "Analysis desk"]];
-    if (r === "officer" || r === "admin") staff.unshift(["inbox", "Farmer questions"]), staff.push(["tools", "Notices, visits, feedback"]);
-    if (r === "planner" || r === "admin") staff.push(["planner", "District planner"]);
+    const staff = [["regions", "Regions"], ["desk", "Analysis"]];
+    if (r === "officer" || r === "admin") staff.unshift(["inbox", "Questions"]), staff.push(["tools", "Field work"]);
+    if (r === "planner" || r === "admin") staff.push(["planner", "Planner"]);
     if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
     if (r === "admin") staff.push(["admin", "Admin"]);
     return [["home", "nav_home"]].concat(staff);
@@ -226,14 +227,28 @@
   function renderChrome() {
     const menu = $("#menu"); menu.replaceChildren();
     const cur = (location.hash || "#home").slice(1).split("-")[0] || "home";
-    for (const [id, key] of navItems()) menu.append(h("a", { href: "#" + id, class: cur === id ? "on" : null }, key.includes(" ") || !key.startsWith("nav_") ? key : t(key)));
+    for (const [id, key] of navItems()) menu.append(h("a", { href: "#" + id, class: cur === id ? "on" : null, "aria-current": cur === id ? "page" : null }, navLabel(key)));
     const who = $("#who"); who.replaceChildren();
     if (S.user) {
-      who.append(h("span", null, h("b", { text: S.user.display_name }), " · " + S.user.role + (S.user.district_id ? " · " + districtById(S.user.district_id).name : "")));
-      who.append(h("button", { class: "btn btn-o btn-s", type: "button", onclick: logout }, "Sign out"));
+      const ROLE = { officer: "KVK officer", planner: "Planner", nutrition: "Nutrition", admin: "Administrator" };
+      const initials = S.user.display_name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+      const where = S.user.district_id ? districtById(S.user.district_id).name.split(" (")[0] : "All districts";
+      who.append(h("div", { class: "userchip" },
+        h("span", { class: "avatar", "aria-hidden": "true", text: initials }),
+        h("span", { class: "uc-text" }, h("b", { text: S.user.display_name }), h("span", { class: "uc-meta" }, h("span", { class: "role-badge", text: ROLE[S.user.role] || S.user.role }), " " + where)),
+        h("button", { class: "btn btn-o btn-s", type: "button", onclick: logout }, "Sign out")));
     }
     const fl = $("#footer-links"); fl.replaceChildren();
-    for (const [id, key] of navItems()) fl.append(h("a", { href: "#" + id }, key.startsWith("nav_") ? t(key) : key));
+    for (const [id, key] of navItems()) fl.append(h("a", { href: "#" + id }, navLabel(key)));
+    document.body.classList.toggle("signed-in", !!S.user);
+  }
+  const navLabel = (key) => (key.startsWith("nav_") ? t(key) : key);
+  const ALL_LABELS = { home: "nav_home", advice: "nav_advice", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
+    inbox: "Farmer questions", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
+  function setupNavToggle() {
+    const btn = $("#navtoggle"), nav = $("#mainnav");
+    btn.addEventListener("click", () => { const open = !nav.classList.contains("open"); nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); });
+    nav.addEventListener("click", (e) => { if (e.target.closest("a")) { nav.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); } });
   }
   async function loadTicker() {
     const d = S.f.district || (S.user && S.user.district_id) || "krishna";
@@ -257,8 +272,8 @@
     const view = $("#view");
     view.replaceChildren();
     renderChrome();
-    const label = navItems().find((n) => n[0] === name);
-    $("#crumb").replaceChildren(name === "home" ? t("nav_home") : h("span", null, h("a", { href: "#home", text: t("nav_home") }), " › " + (label ? (label[1].startsWith("nav_") ? t(label[1]) : label[1]) : name)));
+    $("#crumb").replaceChildren(name === "home" ? "" : h("span", null, h("a", { href: "#home", text: t("nav_home") }), " › " + navLabel(ALL_LABELS[name] || name)));
+    $("#crumb").hidden = name === "home";
     try { await ROUTES[name](view); } catch (e) { view.append(h("div", { class: "disc", text: e.message })); }
     view.focus({ preventScroll: true });
     if (route.last !== name) window.scrollTo(0, 0);
@@ -266,14 +281,39 @@
   }
 
   // ================================================================== FARMER VIEWS
-  ROUTES.home = (v) => {
-    const big = (href, ic, key, cls) => h("a", { class: "bigbtn " + cls, href }, h("span", { class: "ic" }, icon(ic, "#fff", 24)), h("span", { text: t(key) }));
-    v.append(
-      h("div", { class: "hero" },
+  ROUTES.home = async (v) => {
+    // Real Sentinel-2 imagery of the Krishna delta coast near Machilipatnam (aquaculture ponds and salty fields), from our tile cache
+    const tiles = [[2970, 1861], [2971, 1861], [2970, 1862], [2971, 1862]];
+    const photo = h("figure", { class: "hero-img" },
+      h("div", { class: "tile4" }, tiles.map(([x, y]) => h("img", { src: `/tiles/sat/12/${x}/${y}.jpg`, alt: "", width: "256", height: "256", loading: "eager", decoding: "async" }))),
+      h("figcaption", { text: "Krishna delta near Machilipatnam · Sentinel-2, 2021" }));
+    const hero = h("section", { class: "home-hero" },
+      h("div", { class: "hh-text" },
         h("h1", { text: t("home_title") }),
-        S.lang === "hi" ? null : h("div", { class: "hero-hi", lang: "hi", text: "लवण भूमि के लिए फसल सलाह" }),
-        h("div", { class: "bigbtns" }, big("#advice", "mic", "btn_advice", "b1"), big("#ask", "chat", "btn_ask", "b2"), big("#notices", "bell", "btn_notices", "b3"))),
-      S.user ? null : h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
+        S.lang === "hi" ? "" : h("p", { class: "hero-hi", lang: "hi", text: "लवण भूमि के लिए फसल सलाह" }),
+        h("div", { class: "rowacts" },
+          h("a", { class: "btn btn-p btn-lg", href: "#advice" }, icon("mic", "#fff", 20), t("btn_advice")),
+          h("a", { class: "btn btn-o btn-lg", href: "#ask" }, t("btn_ask"))),
+        h("div", { class: "lang-strip", "aria-label": t("language") }, Object.entries(LANG_NAMES).map(([code, name]) =>
+          h("button", { type: "button", lang: code, class: S.lang === code ? "on" : null, onclick: () => { setLang(code); S.f.audioCache = {}; route(); } }, name)))),
+      photo);
+    const svc = [["#advice", "mic", "btn_advice"], ["#ask", "chat", "btn_ask"], ["#notices", "bell", "btn_notices"], ["#status", "chat", "nav_status"], ["#report", "bell", "nav_report"]];
+    const services = h("section", { class: "home-sec" }, h("h2", { text: t("services") }),
+      h("div", { class: "svc-list" }, svc.map(([href, ic, key]) => h("a", { class: "svc", href }, h("span", { class: "svc-ic" }, icon(ic, "#146C3B", 22)), h("span", { class: "svc-t", text: t(key) }), h("span", { class: "svc-arrow", "aria-hidden": "true", text: "→" })))));
+    const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
+    const notices = h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, h("h2", { text: t("notices_title") }), h("a", { href: "#notices", text: t("view_all") })), noticeList);
+    const byState = {};
+    for (const d of S.meta.districts) (byState[d.state] = byState[d.state] || []).push(d);
+    const coverage = h("section", { class: "home-sec" }, h("h2", { text: t("coverage") }),
+      h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] })))))));
+    const kids = [hero, h("div", { class: "home-grid" }, services, notices), coverage];
+    if (!S.user) kids.push(h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
+    v.append(...kids);
+    try {
+      const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
+      noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
+        : [h("div", { class: "note", text: t("no_notices") })]));
+    } catch (e) { noticeList.replaceChildren(h("div", { class: "note", text: t("no_notices") })); }
   };
 
   function stepper() {
@@ -331,13 +371,21 @@
             if (m.crop) { f.crop = m.crop; chips.append(h("span", { class: "chip", text: t("grows_now") + " " + cropName(m.crop) })); }
             const sayBtn = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
             const spoken = t("we_heard") + ": " + (r.transcript || "") + (m.district ? "" : " " + t("say_again"));
-            sayBtn.addEventListener("click", () => speakLocal(spoken, sayBtn));
-            heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
-              m.district ? null : h("p", { class: "err", text: t("say_again") }),
-              h("div", { class: "rowacts" }, sayBtn, m.district ? h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("continue")) : null)));
-            speakLocal(spoken);
-            state.replaceChildren(t("understood"));
+
+            if (m.season) f.season = m.season;
             syncManual();
+            const filled = [];
+            if (m.district) { const dd = districtById(m.district); filled.push(t("state") + ": " + dd.state, t("district") + ": " + dName(dd)); flash(stSel); flash(dSel); }
+            if (m.crop) { filled.push(t("grows_now") + " " + cropName(m.crop)); flash(cropsBox); }
+            if (m.season) { filled.push(t("season") + ": " + t(m.season)); flash(sSel); }
+            const fillMsg = filled.length ? t("filled_in") + " " + filled.join(". ") + ". " + t("check_and_next") : t("say_again");
+            heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
+              h("p", { class: filled.length ? "ok-line" : "err", text: fillMsg }),
+              h("div", { class: "rowacts" }, sayBtn)));
+            speakLocal(t("we_heard") + ": " + (r.transcript || "") + ". " + fillMsg);
+            sayBtn.onclick = null;
+            sayBtn.addEventListener("click", () => speakLocal(t("we_heard") + ": " + (r.transcript || "") + ". " + fillMsg, sayBtn));
+            state.replaceChildren(t("understood"));
           } catch (e) { state.replaceChildren(t("voice_off")); }
           mic.classList.remove("busy");
         });
@@ -385,10 +433,10 @@
     cropsBox.append(...cropBtns);
     function syncManual() { stSel.value = districtById(f.district).state_code; fillDistricts(); cropBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === f.crop))); }
 
-    v.append(
-      h("div", { class: "card center" }, h("h2", { text: t("tap_speak") }), mic, state, heardBox),
-      h("div", { class: "or", text: t("or_choose") }),
-      h("div", { class: "card" }, h("div", { class: "row", style: "margin-bottom:12px" }, locBtn, locNote), h("div", { class: "form two" },
+    function flash(el) { el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); }
+    v.append(h("div", { class: "card land-box" },
+      h("div", { class: "lb-voice" }, h("h2", { text: t("tap_speak") }), mic, state, heardBox),
+      h("div", { class: "lb-form" }, h("div", { class: "lb-head" }, h("h2", { text: t("your_land") }), locBtn), locNote, h("div", { class: "form two" },
         h("div", null, h("label", { for: "f-state", text: t("state") }), stSel),
         h("div", null, h("label", { for: "f-district", text: t("district") }), dSel),
         h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
@@ -396,7 +444,7 @@
         h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox)),
         h("div", { class: "rowacts" },
           h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
-          h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("next")))));
+          h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("next"))))));
   }
 
   function adviceStep3(v) {
@@ -1329,6 +1377,7 @@
     S.f.season = S.meta.season_now;
     try { const me = await api("/api/auth/me"); if (me.user) { S.user = me.user; S.csrf = me.csrf_token; } } catch (e) { /* signed out */ }
     window.addEventListener("hashchange", route);
+    setupNavToggle();
     await route();
     loadTicker();
   }
