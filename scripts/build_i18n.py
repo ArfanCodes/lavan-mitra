@@ -59,6 +59,7 @@ EN = {
     "crop_mustard": "Mustard", "crop_cotton": "Cotton", "crop_quinoa": "Quinoa", "crop_salicornia": "Salicornia",
     "per_acre": "per acre", "no_profit_data": "No market price data, so profit cannot be worked out.",
     "footer_note": "Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.",
+    "see_satellite": "See your area from satellite", "satellite": "Satellite", "map": "Map",
     "say_again": "We could not find your district. We now cover Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. Please choose below.",
 }
 

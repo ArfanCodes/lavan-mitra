@@ -22,7 +22,7 @@ app = FastAPI(title="SaltSense", docs_url=None if config.IS_PROD else "/api/docs
               openapi_url=None if config.IS_PROD else "/api/openapi.json")
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org https://tiles.maps.eox.at; "
        "media-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
        "form-action 'self'; object-src 'none'")
 MAX_BODY = 64 * 1024

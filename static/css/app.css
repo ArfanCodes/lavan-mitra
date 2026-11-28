@@ -102,7 +102,8 @@ h3{font-size:16px}
 .steps{display:flex;margin:0 0 16px;gap:4px}
 .steps div{flex:1;padding:8px 4px;font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:6px;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .steps div.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
-.steps div.done{background:var(--green-l);border-color:var(--green-m);color:var(--green-d)}
+.steps button{flex:1;border:1px solid var(--green-m);padding:8px 4px;font-size:12.5px;border-radius:6px;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-weight:600}
+.steps .done{background:var(--green-l);border-color:var(--green-m);color:var(--green-d)}
 .card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:18px;box-shadow:var(--shadow)}
 .langs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lang{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:14px 8px;font-size:20px;font-weight:700;cursor:pointer;min-height:60px}
@@ -219,3 +220,9 @@ footer .fl{display:flex;flex-wrap:wrap;gap:8px 18px}
   .steps div{font-size:14px}
 }
 @media (min-width:1000px){ .grid2.wide-left{grid-template-columns:420px minmax(0,1fr)} }
+
+.backbar{margin:0 0 10px}
+.satmap{height:300px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.leaflet-control-layers{font-family:var(--f);font-size:13px;border-radius:8px!important}
+@media (min-width:720px){.steps button{font-size:14px}.satmap{height:340px}}
+.leaflet-control-attribution{font-size:10px!important}

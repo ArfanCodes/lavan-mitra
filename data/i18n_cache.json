@@ -598,5 +598,20 @@
 "gu|Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.": "ટીમ રોગડેવ્સ, એમજેસીઇટી દ્વારા DATANYX'26 માટે વિકસાવવામાં આવેલ. સ્વતંત્ર પ્રોજેક્ટ, ભારત સરકાર સાથે જોડાયેલ નથી.",
 "gu|We could not find your district. We now cover Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. Please choose below.": "અમને તમારો જિલ્લો મળ્યો નથી. અમે હવે કૃષ્ણા, પશ્ચિમ ગોદાવરી, રામનાથપુરમ, દક્ષિણ 24 પરગણા અને કચ્છને આવરી લઈએ છીએ. કૃપા કરીને નીચે પસંદ કરો.",
 "hi|Developed by Team RogueDevs, MJCET, for DATANYX'26. Independent project, not affiliated with the Government of India.": "टीम रोगडेव्स, एमजेसीईटी द्वारा DATANYX'26 के लिए विकसित। स्वतंत्र परियोजना, भारत सरकार से संबद्ध नहीं।",
-"hi|We could not find your district. We now cover Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. Please choose below.": "हमें आपका जिला नहीं मिला। अब हम कृष्णा, पश्चिम गोदावरी, रामनाथपुरम, दक्षिण 24 परगना और कच्छ को कवर करते हैं। कृपया नीचे से चुनें।"
+"hi|We could not find your district. We now cover Krishna, West Godavari, Ramanathapuram, South 24 Parganas and Kachchh. Please choose below.": "हमें आपका जिला नहीं मिला। अब हम कृष्णा, पश्चिम गोदावरी, रामनाथपुरम, दक्षिण 24 परगना और कच्छ को कवर करते हैं। कृपया नीचे से चुनें।",
+"te|See your area from satellite": "ఉపగ్రహం నుండి మీ ప్రాంతాన్ని చూడండి",
+"te|Satellite": "ఉపగ్రహం",
+"te|Map": "మ్యాప్",
+"ta|See your area from satellite": "செயற்கைக்கோளிலிருந்து உங்கள் பகுதியை பாருங்கள்",
+"ta|Satellite": "செயற்கைக்கோள்",
+"ta|Map": "வரைபடம்",
+"bn|See your area from satellite": "স্যাটেলাইট থেকে আপনার এলাকা দেখুন",
+"bn|Satellite": "স্যাটেলাইট",
+"bn|Map": "মানচিত্র",
+"gu|See your area from satellite": "સેટેલાઇટ પરથી તમારો વિસ્તાર જુઓ",
+"gu|Satellite": "ઉપગ્રહ",
+"gu|Map": "નકશો",
+"hi|See your area from satellite": "उपग्रह से अपना क्षेत्र देखें",
+"hi|Satellite": "उपग्रह",
+"hi|Map": "मानचित्र"
 }

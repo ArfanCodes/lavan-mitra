@@ -255,14 +255,25 @@
 
   function stepper() {
     const st = ["step_language", "step_land", "step_confirm", "step_advice"];
-    return h("div", { class: "steps", "aria-label": "Progress" }, st.map((k, i) =>
-      h("div", { class: i + 1 === S.f.step ? "on" : i + 1 < S.f.step ? "done" : null, "aria-current": i + 1 === S.f.step ? "step" : null }, t(k))));
+    return h("div", { class: "steps", "aria-label": "Progress" }, st.map((k, i) => {
+      const n = i + 1, done = n < S.f.step;
+      return done
+        ? h("button", { type: "button", class: "done", onclick: () => { S.f.step = n; if (n < 4) S.f.advice = null; route(); } }, t(k))
+        : h("div", { class: n === S.f.step ? "on" : null, "aria-current": n === S.f.step ? "step" : null }, t(k));
+    }));
+  }
+  function backBar() {
+    const f = S.f;
+    return h("div", { class: "backbar" }, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
+      if (f.step <= 1) { location.hash = "#home"; return; }
+      f.step -= 1; if (f.step < 4) f.advice = null; route();
+    } }, "← " + t("back")));
   }
 
   ROUTES.advice = async (v) => {
     const f = S.f;
     if (!f.district) f.district = "krishna";
-    v.append(h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
+    v.append(backBar(), h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
     if (f.step === 1) {
       const box = h("div", { class: "card" }, h("h2", { text: t("choose_language") }));
       const grid = h("div", { class: "langs", style: "margin-top:14px" });
@@ -296,14 +307,12 @@
             if (m.district) { f.district = m.district; chips.append(h("span", { class: "chip", text: t("district") + ": " + dName(districtById(m.district)) })); }
             if (m.crop) { f.crop = m.crop; chips.append(h("span", { class: "chip", text: t("grows_now") + " " + cropName(m.crop) })); }
             const sayBtn = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
-            const spoken = m.district
-              ? t("we_heard") + ": " + dName(districtById(m.district)) + (m.crop ? ", " + cropName(m.crop) : "") + "."
-              : t("say_again");
+            const spoken = t("we_heard") + ": " + (r.transcript || "") + (m.district ? "" : " " + t("say_again"));
             sayBtn.addEventListener("click", () => speakLocal(spoken, sayBtn));
             heardBox.append(h("div", { class: "heard" }, h("div", { class: "note", text: t("we_heard") }), h("div", { class: "t", text: "“" + (r.transcript || "…") + "”" }), chips,
               m.district ? null : h("p", { class: "err", text: t("say_again") }),
               h("div", { class: "rowacts" }, sayBtn, m.district ? h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 3; route(); } }, t("continue")) : null)));
-            if (!m.district) speakLocal(spoken);
+            speakLocal(spoken);
             state.replaceChildren(t("understood"));
             syncManual();
           } catch (e) { state.replaceChildren(t("voice_off")); }
@@ -349,6 +358,13 @@
       h("div", { class: "rowacts" },
         h("button", { class: "btn btn-p", type: "button", onclick: () => { f.step = 4; f.showMore = false; f.advice = null; route(); } }, t("yes_show")),
         h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 2; route(); } }, t("change")))));
+    const satEl = h("div", { class: "satmap", hidden: true, role: "region", "aria-label": t("see_satellite") });
+    const satBtn = h("button", { class: "btn btn-o", type: "button" }, t("see_satellite"));
+    satBtn.addEventListener("click", async () => {
+      satEl.hidden = !satEl.hidden;
+      if (!satEl.hidden && !satEl.dataset.done) { satEl.dataset.done = "1"; try { await satMap(satEl, d.lat, d.lon, 11, { marker: true }); } catch (e) { satEl.replaceChildren(h("div", { class: "note", text: t("error_generic") })); } }
+    });
+    v.append(h("div", { class: "card stack", style: "margin-top:14px" }, h("div", null, satBtn), satEl));
   }
 
   function adviceSentence(best, cur) {
@@ -439,7 +455,7 @@
       try {
         await Voice.start(async (blob) => {
           recording = false; mic.classList.remove("btn-r"); state.textContent = t("thinking");
-          try { const r = await Voice.transcribe(blob); q.value = (q.value ? q.value + " " : "") + r.transcript; fromVoice = true; state.textContent = t("understood"); }
+          try { const r = await Voice.transcribe(blob); q.value = (q.value ? q.value + " " : "") + r.transcript; fromVoice = true; state.textContent = t("understood"); speakLocal(t("we_heard") + ": " + r.transcript); }
           catch (e) { state.textContent = t("voice_off"); }
         });
         recording = true; mic.classList.add("btn-r"); state.textContent = t("listening");
@@ -635,11 +651,24 @@
 
     const chartBox = h("div", { class: "chart wide" }); const tableBox = h("div", { class: "tbl" }); const detail = h("div", { class: "stack" });
     const salBox = h("div", { class: "disc" });
-    right.append(salBox, chartBox, tableBox, detail);
+    const satEl = h("div", { class: "satmap", role: "region", "aria-label": "District from satellite" });
+    const satPanel = h("div", { class: "panel" }, h("h3", { text: "District from satellite" }), h("div", { class: "in" }, satEl));
+    right.append(salBox, satPanel, chartBox, tableBox, detail);
+    let deskMap = null, deskMarker = null;
+    async function showSat() {
+      const d = districtById(desk.district_id);
+      try {
+        if (!deskMap) { deskMap = await satMap(satEl, d.lat, d.lon, 11); }
+        else deskMap.setView([d.lat, d.lon], 11);
+        if (deskMarker) deskMarker.remove();
+        deskMarker = L.circleMarker([d.lat, d.lon], { radius: 9, color: "#F08A24", weight: 3, fillOpacity: 0.15 }).addTo(deskMap).bindTooltip(d.name);
+      } catch (e) { satEl.replaceChildren(h("div", { class: "note", text: "Satellite view could not load." })); }
+    }
 
     let seq = 0;
     async function run() {
       const my = ++seq;
+      showSat();
       chartBox.style.opacity = ".5";
       const body = { ...desk }; delete body.preset; delete body.selected;
       let res;
@@ -925,11 +954,7 @@
         h("div", { class: "panel" }, h("h3", { text: "Farmer contact activity" }), h("div", { class: "in" }, act))),
       h("div", { class: "panel" }, h("h3", { text: "Predicted vs actual harvest (verified farmer reports)" }), h("div", { class: "in" }, val))));
     let map = null, layer = null;
-    await loadLeaflet().catch(() => null);
-    if (window.L) {
-      map = L.map(mapEl, { scrollWheelZoom: false }).setView([18.5, 80], 5);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 10, attribution: "© OpenStreetMap contributors" }).addTo(map);
-    }
+    try { map = await satMap(mapEl, 18.5, 80, 5); } catch (e) { mapEl.replaceChildren(h("div", { class: "note", style: "padding:12px", text: "Map could not load." })); }
     async function load() {
       segBox.replaceChildren(...[["kharif", "Kharif"], ["rabi", "Rabi"]].map(([k, n]) => h("button", { type: "button", "aria-pressed": String(season === k), onclick: () => { season = k; load(); } }, n)));
       const rows = await api("/api/planner/summary?season=" + season);
@@ -960,6 +985,23 @@
     await load();
     setTimeout(() => map && map.invalidateSize(), 50);
   };
+
+  const SAT_URL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg";
+  const SAT_ATTR = "Sentinel-2 cloudless 2021 © EOX, modified Copernicus Sentinel data";
+  async function satMap(el, lat, lon, zoom, opts) {
+    opts = opts || {};
+    await loadLeaflet();
+    const map = L.map(el, { scrollWheelZoom: false, zoomControl: true }).setView([lat, lon], zoom);
+    map.attributionControl.setPrefix(false);
+    const sat = L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 16, attribution: SAT_ATTR });
+    const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 16, attribution: "© OpenStreetMap contributors" });
+    (opts.start === "map" ? streets : sat).addTo(map);
+    L.control.layers({ [t("satellite")]: sat, [t("map")]: streets }, null, { collapsed: false, position: "topright" }).addTo(map);
+    L.control.scale({ metric: true, imperial: false }).addTo(map);
+    if (opts.marker) L.circleMarker([lat, lon], { radius: 9, color: "#F08A24", weight: 3, fillOpacity: 0.15 }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 60);
+    return map;
+  }
 
   function loadLeaflet() {
     if (window.L) return Promise.resolve();
