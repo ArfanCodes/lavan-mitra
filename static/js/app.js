@@ -112,6 +112,7 @@
     rec: null, chunks: [], stream: null, timer: null,
     supported() { return !!(navigator.mediaDevices && window.MediaRecorder); },
     async start(onStop, opts) {
+      if (this.rec && this.rec.state === "recording") return;
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       this.heard = false;
       if (opts && opts.auto) this.watchSilence();
@@ -473,7 +474,9 @@
     const hash = location.hash || "#home";
     const alive = () => gen === S.voiceGen && (location.hash || "#home") === hash;
     f.chat = f.chat || [{ who: "app", key: f.task === "advice" ? "ask_start_advice" : "ask_start" }];
-    let fails = 0, mode = "idle", skipAudio = false, fresh = [];
+    // Every tap starts a new "session"; anything still running from an older session stops quietly.
+    let fails = 0, mode = "idle", fresh = [], session = 0, manualStop = false, noHear = 0;
+    const live = (sid) => sid === session && alive();
     const chat = h("div", { class: "chat", role: "log", "aria-live": "polite" });
     const status = h("div", { class: "vstatus", role: "status" });
     const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
@@ -485,7 +488,7 @@
     function row(k, label, val) { return [h("dt", { text: label }), h("dd", { class: (val ? "" : "miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })]; }
     function actionChips() {
       const chip = (ic, key, fn) => h("button", { type: "button", class: "act", onclick: fn }, icon(ic, "#1B6B34", 26), h("span", { text: t(key) }));
-      const start = (task) => () => { if (currentAudio) { currentAudio.pause(); currentAudio = null; } f.task = task; fails = 0; proceed(); };
+      const start = (task) => () => { halt(); f.task = task; fails = 0; noHear = 0; proceed(null, null, session); };
       return h("div", { class: "acts" },
         chip("leaf", "nav_advice", start("advice")), chip("flask", "act_soil", start("soil")), chip("chat", "nav_ask", start("ask")),
         chip("doc", "nav_status", () => { location.hash = "#status"; }), chip("bell", "nav_notices", () => { location.hash = "#notices"; }));
@@ -525,33 +528,63 @@
       mode = m;
       orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
       if (m !== "live") orb.style.setProperty("--lvl", "0");
-      status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking" : "tap_to_talk");
+      status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking_tap" : "tap_to_talk");
     }
-    function stopAll() { S.voiceGen++; Voice.stop(); if (currentAudio) { currentAudio.pause(); currentAudio = null; } }
+    // Stop listening and speaking now, and cancel whatever the assistant was about to do next.
+    function halt() {
+      session++; manualStop = false;
+      if (Voice.rec && Voice.rec.state === "recording") Voice.stop();
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      setMode("idle");
+    }
+    function stopAll() { halt(); S.voiceGen++; }
     function showAdvice() { stopAll(); f.step = 4; f.showMore = false; f.advice = null; if (location.hash === "#advice") route(); else location.hash = "#advice"; }
-    async function listen() {
-      if (!alive()) return;
-      if (!Voice.supported()) { toast(t("voice_off")); return; }
-      try { await Voice.start(onAudio, { auto: true }); setMode("live"); }
-      catch (e) { toast(t("mic_blocked")); setMode("idle"); }
+    async function listen(sid) {
+      if (!live(sid)) return;
+      if (Voice.rec && Voice.rec.state === "recording") return;   // never two recordings at once
+      if (!Voice.supported()) { toast(t("voice_off")); setMode("idle"); return; }
+      manualStop = false;
+      try {
+        await Voice.start((blob, heard) => onAudio(blob, heard, sid), { auto: true });
+        if (!live(sid)) { Voice.stop(); return; }
+        setMode("live");
+      } catch (e) { toast(t("mic_blocked")); setMode("idle"); }
     }
-    async function say(key) { f.chat.push({ who: "app", key }); paint(); if (!alive()) return; setMode("speaking"); await sayAndWait(t(key)); }
-    async function sayText(text, spoken) { f.chat.push({ who: "app", text }); paint(); if (!alive()) return; setMode("speaking"); await sayAndWait(spoken || text); }
-    async function onAudio(blob, heard) {
-      if (!alive()) return;
-      if (skipAudio) { skipAudio = false; return; }
+    async function say(key, sid) {
+      const last = f.chat[f.chat.length - 1];
+      if (!(last && last.who === "app" && last.key === key)) f.chat.push({ who: "app", key });
+      paint();
+      if (!live(sid)) return;
+      setMode("speaking"); await sayAndWait(t(key));
+    }
+    async function sayText(text, spoken, sid) {
+      f.chat.push({ who: "app", text }); paint();
+      if (!live(sid)) return;
+      setMode("speaking"); await sayAndWait(spoken || text);
+    }
+    async function onAudio(blob, heard, sid) {
+      const manual = manualStop; manualStop = false;
+      if (!live(sid)) return;
       setMode("busy");
-      let r = null;
-      if (heard) { try { r = await Voice.transcribe(blob, f.langSet ? S.lang : "unknown"); } catch (e) { r = null; } }
-      if (!alive()) return;
-      if (!r || !r.transcript || !r.transcript.trim()) { fails++; await say("did_not_hear"); if (fails < 3) listen(); else setMode("idle"); return; }
+      let r = null, err = null;
+      if (heard) { try { r = await Voice.transcribe(blob, f.langSet ? S.lang : "unknown"); } catch (e) { err = e; } }
+      if (!live(sid)) return;
+      if (err) { await sayText(err.message || t("voice_off"), null, sid); if (live(sid)) setMode("idle"); return; }
+      if (!r || !r.transcript || !r.transcript.trim()) {
+        if (manual) { setMode("idle"); return; }            // the farmer tapped to stop without speaking: just stop
+        noHear++;
+        await say("did_not_hear", sid);
+        if (live(sid) && noHear < 2) listen(sid); else if (live(sid)) setMode("idle");
+        return;
+      }
+      noHear = 0;
       if (!f.langSet && r.language && LANG_NAMES[r.language]) {
         f.langSet = true;
         if (r.language !== S.lang) { setLang(r.language); renderChrome(); }
       }
-      await handle(r.transcript.trim());
+      await handle(r.transcript.trim(), sid);
     }
-    async function handle(text) {
+    async function handle(text, sid) {
       f.chat.push({ who: "me", text, lang: S.lang }); paint();
       const asked = f.asked || null;
       let fl = {};
@@ -561,14 +594,14 @@
           fl = u.by === "keywords" ? keywordFields(text, u.english) : u.fields;
         } catch (e) { fl = keywordFields(text, ""); }
       }
-      if (!alive()) return;
+      if (!live(sid)) return;
       let note = null;
       if (!f.task || asked === "intent") {
         const land = fl.district || fl.crop || fl.season || fl.salt;
         const it = fl.intent || (land ? "advice" : null);
         if (it === "status" || it === "notices" || it === "report") {
-          await say("go_" + it);
-          if (alive()) location.hash = "#" + it;
+          await say("go_" + it, sid);
+          if (live(sid)) location.hash = "#" + it;
           return;
         }
         if (it === "soil_test") f.task = "soil"; else if (it === "ask_officer") f.task = "ask"; else if (it === "advice") f.task = "advice";
@@ -589,38 +622,40 @@
       if (fl.place_heard && (asked === "village" || !f.place)) { f.place = fl.place_heard; fresh.push("place"); }
       if (fl.phone && asked !== "confirm_phone") { f.phone = fl.phone; f.phoneOk = false; fresh.push("phone"); }
       f.advice = null;
-      await proceed(fl.place_heard && !fl.district ? fl.place_heard : null, note);
+      await proceed(fl.place_heard && !fl.district ? fl.place_heard : null, note, sid);
     }
     async function onCard(file) {
-      if (mode === "live") { skipAudio = true; Voice.stop(); }
-      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      halt();
+      const sid = session;
       f.chat.push({ who: "app", key: "reading_card" }); paint(); setMode("busy");
       try {
         const r = await readCard(file);
+        if (!live(sid)) return;
         f.card = r.values; f.soil_ec = ec12Of(r.values); f.salt = "card"; fresh.push("salt");
         if (r.values.village && !f.place) f.place = r.values.village;
-        await sayText(t("card_read") + " EC " + r.values.ec + " dS/m" + (r.values.ph != null ? ", pH " + r.values.ph : "") + ".");
-        await proceed();
-      } catch (e) { f.chat.push({ who: "app", text: e.message }); paint(); setMode("idle"); }
+        await sayText(t("card_read") + " EC " + r.values.ec + " dS/m" + (r.values.ph != null ? ", pH " + r.values.ph : "") + ".", null, sid);
+        await proceed(null, null, sid);
+      } catch (e) { if (live(sid)) { f.chat.push({ who: "app", text: e.message }); paint(); setMode("idle"); } }
     }
-    async function proceed(placeMissing, note) {
-      if (!alive()) return;
+    async function proceed(placeMissing, note, sid) {
+      if (!live(sid)) return;
       const need = nextNeed(f);
       fails = need && need === f.asked && !fresh.length ? fails + 1 : 0;
       f.asked = need;
       paint();
-      if (note) await sayText(note);
-      if (need === null) return finish();
-      if (need === "district" && placeMissing) await sayText(placeMissing + ": " + t("not_covered"));
+      if (note) await sayText(note, null, sid);
+      if (!live(sid)) return;
+      if (need === null) return finish(sid);
+      if (need === "district" && placeMissing) await sayText(placeMissing + ": " + t("not_covered"), null, sid);
       else if (need === "confirm_phone") {
         const spaced = f.phone.split("").join(" ");
-        await sayText(t("ask_confirm_phone") + " " + f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + ". " + t("is_this_right"), t("ask_confirm_phone") + " " + spaced + ". " + t("is_this_right"));
-      } else await say(need === "intent" ? "ask_intent" : "ask_" + need);
-      if (!alive()) return;
-      if (fails < 3) listen(); else setMode("idle");
+        await sayText(t("ask_confirm_phone") + " " + f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + ". " + t("is_this_right"), t("ask_confirm_phone") + " " + spaced + ". " + t("is_this_right"), sid);
+      } else await say(need === "intent" ? "ask_intent" : "ask_" + need, sid);
+      if (!live(sid)) return;
+      if (fails < 3) listen(sid); else setMode("idle");
     }
-    async function finish() {
-      if (f.task === "advice") { await say("all_set"); if (alive()) showAdvice(); return; }
+    async function finish(sid) {
+      if (f.task === "advice") { await say("all_set", sid); if (live(sid)) showAdvice(); return; }
       setMode("busy");
       try {
         const task = f.task;
@@ -634,21 +669,24 @@
         Object.assign(f, { task: back || null, returnTo: null, phone: null, phoneOk: false, consent: false, question: null, asked: null });
         const head = t(task === "soil" ? "req_sent" : "sent_title") + ". " + t("your_ref") + ": ";
         f.chat.push({ who: "app", text: head + ref + ". " + t("keep_ref"), ref }); paint();
+        if (!live(sid)) return;
         setMode("speaking"); await sayAndWait(head + ref.split("").join(" ") + ". " + t("keep_ref"));
-        if (back === "advice" && alive()) { await say("all_set"); if (alive()) showAdvice(); return; }
-        setMode("idle");
-      } catch (e) { await sayText(e.message); setMode("idle"); }
+        if (back === "advice" && live(sid)) { await say("all_set", sid); if (live(sid)) showAdvice(); return; }
+        if (live(sid)) setMode("idle");
+      } catch (e) { await sayText(e.message, null, sid); if (live(sid)) setMode("idle"); }
     }
+    // One tap, one clear action: idle starts listening; while listening it means "I am done";
+    // while the assistant is thinking or speaking it stops everything.
     orb.addEventListener("click", () => {
-      if (mode === "live") { Voice.stop(); return; }
-      if (mode === "busy") return;
-      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-      fails = 0; listen();
+      if (mode === "live") { manualStop = true; Voice.stop(); return; }
+      if (mode === "busy" || mode === "speaking") { halt(); return; }
+      halt(); fails = 0; noHear = 0;
+      listen(session);
     });
     v.append(h("div", { class: "card land-box vbox" },
       h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)), panel));
     paint();
-    if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(); else listen(); } }, 250); }
+    if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(null, null, session); else listen(session); } }, 250); }
   }
 
   function adviceStep2(v) {

@@ -90,7 +90,7 @@ EN = {
     "consent_no": "Okay. I will not share your number.", "consent_short": "Call back", "agreed": "Agreed",
     "go_status": "Opening your requests. Enter your reference number and the last 4 digits of your mobile.",
     "go_notices": "Here are the notices for your district.", "go_report": "Opening the harvest report.",
-    "talk": "Speak", "act_soil": "Book a soil test", "how_help": "What do you need?",
+    "talk": "Speak", "speaking_tap": "Speaking. Tap to stop.", "act_soil": "Book a soil test", "how_help": "What do you need?",
     "ask_district": "Which village or district is your land in?",
     "ask_crop": "Which crop do you grow now? Rice, cotton, jowar, wheat or mustard?",
     "ask_season": "Is this for the monsoon season or the winter season?",
