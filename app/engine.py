@@ -369,6 +369,7 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
         "salt_limit": t, "salt_half": round(t + 50.0 / crop["salt"]["slope"], 1),
         "water_need_mm": round(water_need_mm(crop)), "freshwater_mm": round(freshwater_mm(crop)), "yield_kept_pct": rel_pct, "water_ok_pct": round(r["mean_wfac"] * 100), "water_mode": r["water_mode"],
         "profit_acre": summary, "buyer": r["buyer"], "seed": r["seed"],
+        "price_q": crop["price"].get("base"), "price_source": crop["price"].get("source"),
         "nutrition": {k: (round(v, 1) if v is not None else None) for k, v in r["people"].items()},
         "harvest_kg_acre": round(r["harvest_kg_acre"]),
         "yield": {"source": "model" if r["model"] else "state", "q_acre_no_salt": round((r["yield_q_ha"] or 0) * HA_PER_ACRE, 1),

@@ -21,9 +21,9 @@ def run(pg, answer, soil=None):
         print("  soil box shown:", pg.is_visible("#f-soil"))
         pg.click(".lb-form .rowacts .btn-p"); print("  error with empty card value:", pg.inner_text(".lb-form .err"))
         pg.fill("#f-soil", soil)
-    pg.click(".lb-form .rowacts .btn-p"); pg.wait_for_selector(".best .crop", timeout=20000)
+    pg.click(".lb-form .rowacts .btn-p"); pg.wait_for_selector(".cc", timeout=20000)
     print("  salt card:", flat(pg.inner_text(".saltcard"), 300))
-    print("  best heading:", pg.inner_text(".best .top"), "|", pg.inner_text(".best .crop"))
+    print("  cards:", [x.inner_text() for x in pg.locator(".cc h3").all()])
     print("  page wider than screen:", pg.evaluate("document.documentElement.scrollWidth > window.innerWidth"))
 
 

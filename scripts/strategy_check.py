@@ -21,7 +21,7 @@ def run(pg, district, state, season, salt, strategy, rotation, shot):
     pg.click(".lb-form .rowacts .btn-p")
     pg.wait_for_selector(".plancard .ptable, .plancard .disc", timeout=30000)
     pg.wait_for_timeout(1200)
-    order = pg.evaluate("Array.from(document.querySelector('.best').parentElement.children).map(e => e.className.split(' ').pop()).join(' > ')")
+    order = pg.evaluate("Array.from(document.querySelector('.cropsec').parentElement.children).map(e => e.className.split(' ').pop()).join(' > ')")
     print(f"  order: {order}")
     print("  plan:", " ".join(pg.inner_text(".plancard").split())[:600])
     print("  wider than screen:", pg.evaluate("document.documentElement.scrollWidth > window.innerWidth"))

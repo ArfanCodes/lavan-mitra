@@ -147,6 +147,10 @@ EN = {
     "sup_disclaimer": "This shows schemes you may be eligible for from your answers. Only the scheme office can confirm eligibility.",
     "sup_state_note": "State schemes are not listed yet: only central schemes that apply in every state.",
     "sup_none": "No verified programme found yet.", "sup_organiser": "Run by", "sup_dates": "Dates:", "sup_register": "How to join:",
+    "crops_for_land": "Crops for your land", "top_profit": "Top profit", "cur_crop": "Current crop",
+    "conf_high": "High", "conf_medium": "Medium", "conf_low": "Low",
+    "price_msp": "MSP", "price_mandi": "mandi rate", "price_est": "estimated price", "price_market": "market price", "no_price_short": "No market price",
+    "whatif_at": "Profits re-worked at {n} dS/m salt (what if).",
     "miss_land": "whose land you farm", "miss_income_tax": "income tax", "miss_govt_job": "government job or pension", "miss_district": "your district",
 }
 
