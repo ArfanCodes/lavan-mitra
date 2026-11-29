@@ -13,11 +13,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from app import config, security
-from app.schemas import TranslateRequest, TTSRequest
+from app.schemas import TranslateRequest, TTSRequest, UnderstandRequest
 
 router = APIRouter(prefix="/api/voice")
 SARVAM = "https://api.sarvam.ai"
-LANG_CODES = {"te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "gu": "gu-IN", "hi": "hi-IN", "en": "en-IN"}
+LANG_CODES = {"te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "gu": "gu-IN", "hi": "hi-IN", "en": "en-IN",
+              "mr": "mr-IN", "kn": "kn-IN", "ml": "ml-IN", "pa": "pa-IN", "od": "od-IN"}
 CODE_TO_LANG = {v: k for k, v in LANG_CODES.items()}
 ALLOWED_AUDIO = {"audio/webm", "audio/ogg", "audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp4", "audio/aac", "video/webm"}
 MAX_AUDIO = 2_500_000
@@ -109,3 +110,105 @@ def translate(req: TranslateRequest):
             path.write_text(json.dumps({"t": t}, ensure_ascii=False), encoding="utf-8")
         out.append(t)
     return {"texts": out}
+
+
+# ------------------------------------------------------------------ understanding what the farmer said
+# Sarvam's language model only reads the farmer's words and picks values from fixed lists below. Every value it returns
+# is checked against those lists; anything else is dropped. It never gives advice or numbers of its own.
+DISTRICT_HINTS = {
+    "krishna": "Krishna district, Andhra Pradesh (Machilipatnam, Bandar, Avanigadda, Gudivada, Pedana, Kaikaluru)",
+    "wgodavari": "West Godavari, Andhra Pradesh (Bhimavaram, Narsapur, Palakollu, Tadepalligudem)",
+    "egodavari": "East Godavari, Andhra Pradesh (Kakinada, Rajahmundry, Amalapuram, Konaseema, Tuni)",
+    "visakhapatnam": "Visakhapatnam, Andhra Pradesh (Vizag, Anakapalli, Bheemunipatnam)",
+    "bapatla": "Bapatla, Andhra Pradesh (Guntur coast, Repalle, Chirala, Nizampatnam)",
+    "prakasam": "Prakasam, Andhra Pradesh (Ongole, Kandukur, Chimakurthi)",
+    "nellore": "Nellore, Andhra Pradesh (Kavali, Gudur, Krishnapatnam)",
+    "ramnad": "Ramanathapuram, Tamil Nadu (Ramnad, Rameswaram, Paramakudi)",
+    "nagapattinam": "Nagapattinam, Tamil Nadu (Nagai, Vedaranyam, Velankanni)",
+    "thoothukudi": "Thoothukudi, Tamil Nadu (Tuticorin, Tiruchendur, Kovilpatti)",
+    "cuddalore": "Cuddalore, Tamil Nadu (Chidambaram, Parangipettai)",
+    "s24pgs": "South 24 Parganas, West Bengal (Sundarbans, Gosaba, Kakdwip, Namkhana, Sagar, Canning)",
+    "n24pgs": "North 24 Parganas, West Bengal (Hingalganj, Sandeshkhali, Basirhat)",
+    "pmedinipur": "Purba Medinipur, West Bengal (Contai, Kanthi, Digha, Haldia, Tamluk)",
+    "kachchh": "Kachchh, Gujarat (Kutch, Bhuj, Mundra, Anjar, Mandvi)",
+    "bharuch": "Bharuch, Gujarat (Broach, Jambusar, Ankleshwar)",
+    "bhal": "Ahmedabad district Bhal region, Gujarat (Dholera, Dhandhuka, Bhal)",
+    "jamnagar": "Jamnagar, Gujarat (Dwarka side, Jodiya)",
+    "bhavnagar": "Bhavnagar, Gujarat (Mahuva, Talaja, Ghogha)",
+}
+CROP_IDS = {"rice": "rice or paddy", "cotton": "cotton", "jowar": "jowar or sorghum", "wheat": "wheat", "mustard": "mustard or rai"}
+PROMPT = """You read what an Indian farmer said and fill a form. Reply with one JSON object only, no other text.
+Keys and allowed values:
+"district": one id from this list, or null if no place in the list is named or clearly meant:
+{districts}
+"place_heard": the village, town or district name the farmer said, in English letters, or null.
+"crop": the crop the farmer grows NOW, one of {crops}, or null.
+"season": "kharif" for monsoon or rainy season or sowing in June to September; "rabi" for winter or dry season or sowing in October to February; or null.
+"salt": "yes" if the farmer says the land is salty, turns white, has salt crust, crops die in patches from salt, or water is salty or brackish; "no" if the farmer says there is no salt or the land is fine; "unsure" if the farmer says they do not know; "card" if the farmer says they have a Soil Health Card or soil test; or null if salt is not mentioned.
+"soil_ec": the EC number from a Soil Health Card or soil test if the farmer says one, else null.
+Only use what the farmer actually said. Do not guess. {asked}"""
+
+
+def _llm_extract(text: str, asked: str | None) -> dict | None:
+    districts = "\n".join(f'  "{k}": {v}' for k, v in DISTRICT_HINTS.items())
+    hint = f"The farmer was just asked about: {asked}. A short answer like a single word is the answer to that question." if asked else ""
+    sys_prompt = PROMPT.format(districts=districts, crops=", ".join(f'"{k}" ({v})' for k, v in CROP_IDS.items()), asked=hint)
+    try:
+        r = _client.post(f"{SARVAM}/v1/chat/completions", headers=_headers(), timeout=20.0,
+                         json={"model": "sarvam-105b", "temperature": 0, "max_tokens": 600, "reasoning_effort": None,
+                               "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}]})
+    except httpx.HTTPError:
+        return None
+    if r.status_code != 200:
+        return None
+    content = (r.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    start, end = content.find("{"), content.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        return json.loads(content[start:end + 1])
+    except ValueError:
+        return None
+
+
+def _clean(raw: dict) -> dict:
+    out = {}
+    if raw.get("district") in DISTRICT_HINTS:
+        out["district"] = raw["district"]
+    if raw.get("crop") in CROP_IDS:
+        out["crop"] = raw["crop"]
+    if raw.get("season") in ("kharif", "rabi"):
+        out["season"] = raw["season"]
+    if raw.get("salt") in ("yes", "no", "unsure", "card"):
+        out["salt"] = raw["salt"]
+    try:
+        ec = float(raw.get("soil_ec")) if raw.get("soil_ec") not in (None, "") else None
+    except (TypeError, ValueError):
+        ec = None
+    if ec is not None and 0 <= ec <= 40:
+        out["soil_ec"] = round(ec, 2)
+        out.setdefault("salt", "card")
+    if isinstance(raw.get("place_heard"), str) and raw["place_heard"].strip():
+        out["place_heard"] = raw["place_heard"].strip()[:60]
+    return out
+
+
+def _to_english(text: str, language: str) -> str:
+    if language == "en":
+        return text
+    try:
+        r = _client.post(f"{SARVAM}/translate", headers=_headers(),
+                         json={"input": text, "source_language_code": LANG_CODES[language], "target_language_code": "en-IN",
+                               "model": "sarvam-translate:v1", "mode": "formal", "numerals_format": "international"})
+        return r.json().get("translated_text") or "" if r.status_code == 200 else ""
+    except httpx.HTTPError:
+        return ""
+
+
+@router.post("/understand", dependencies=[Depends(security.rate_limit("understand", 20, 60)), Depends(security.same_origin)])
+def understand(req: UnderstandRequest):
+    raw = _llm_extract(req.transcript, req.asked)
+    if raw is not None:
+        return {"fields": _clean(raw), "by": "model", "english": None}
+    # Model not reachable: send an English version so the page can match keywords on it.
+    return {"fields": {}, "by": "keywords", "english": _to_english(req.transcript, req.language)}

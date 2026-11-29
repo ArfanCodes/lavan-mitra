@@ -41,6 +41,33 @@ PRESET_WEIGHTS = {
 
 
 @lru_cache(maxsize=1)
+def yield_model() -> dict:
+    """District yield model (scripts/train_yield_model.py): next-season district yield and its test error per crop."""
+    path = DATA_DIR / "yield_model.json"
+    if not path.exists():
+        return {"districts": {}, "test": {"by_crop": {}}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def model_yield(district_id: str, crop_id: str, season: str) -> Optional[dict]:
+    m = yield_model()
+    rec = m["districts"].get(district_id, {}).get("rice" if crop_id == "csr_rice" else crop_id, {}).get(season)
+    if not rec:
+        return None
+    return {**rec, "factor": float(np.clip(rec["factor"], 0.3, 2.0))}
+
+
+def model_summary() -> dict:
+    t = yield_model().get("test", {})
+    if not t:
+        return {}
+    return {"test_years": t["test_years"], "rows_test": t["rows_test"], "rows_train": t["rows_train"],
+            "model_mae": t["model"]["mae_t_ha"], "model_median_err_pct": t["model"]["median_ape_pct"],
+            "mean3_mae": t["baselines"]["mean3"]["mae_t_ha"], "state_avg_mae": t["baselines"]["state_avg"]["mae_t_ha"],
+            "by_crop": {c: {"median_err_pct": v["model"]["median_ape_pct"], "mae": v["model"]["mae_t_ha"]} for c, v in t["by_crop"].items()}}
+
+
+@lru_cache(maxsize=1)
 def load_data() -> dict:
     crops = json.loads((DATA_DIR / "crops.json").read_text(encoding="utf-8"))
     districts = json.loads((DATA_DIR / "districts.json").read_text(encoding="utf-8"))
@@ -180,7 +207,10 @@ def evaluate(inp: LandInput) -> dict:
         rain_mean += min(150.0, 0.1 * seasons["kharif"]["rain_mm"])
     rain_mean *= (1 + inp.rain_change_pct / 100)
     rain_draw = np.maximum(0.0, rng.normal(rain_mean, 0.2 * rain_mean, n))
-    weather_draw = rng.normal(1.0, 0.12, n)   # shared weather shock for all crops in a season
+    # Season-to-season yield swings. Their size per crop is the yield model's error on seasons it never saw
+    # (log scale); part of the swing is shared by all crops in the same season (weather), part is crop-specific.
+    shared_z = rng.standard_normal(n)
+    crop_sd = {c: v["log_sd"] for c, v in yield_model().get("test", {}).get("by_crop", {}).items()}
 
     results = {}
     for cid in data["crop_order"]:
@@ -191,6 +221,9 @@ def evaluate(inp: LandInput) -> dict:
         wfac, water_mode = _water_factor(crop, district, inp.season, sal["water_source"], rain_draw)
         adapt = 1.0 if grown_here else 0.85
         yield_q = econ.get("yield_q_ha")
+        my = model_yield(inp.district_id, cid, inp.season)
+        if yield_q is not None and my is not None:
+            yield_q = yield_q * my["factor"]   # official state yield scaled to this district by the model
         price = crop["price"]
         cost_q = econ.get("cost_per_q")
         buyer = dict(crop["buyer"])
@@ -201,7 +234,9 @@ def evaluate(inp: LandInput) -> dict:
             seed_info["available"] = False
             seed_info["label"] = seed_info["label"] + " (hard to find locally)"
 
-        y_draw = (yield_q or 0) * rel * wfac * adapt * np.clip(weather_draw + rng.normal(0, 0.05, n), 0.2, 1.6)
+        sd = crop_sd.get("rice" if cid == "csr_rice" else cid, 0.25)
+        swing = np.exp(sd * (0.7 * shared_z + 0.714 * rng.standard_normal(n)) - sd * sd / 2)
+        y_draw = (yield_q or 0) * rel * wfac * adapt * np.clip(swing, 0.2, 2.0)
         has_money = price.get("base") is not None and cost_q is not None and yield_q is not None
         if has_money:
             base = price["base"] * (1 + inp.price_change_pct / 100)
@@ -222,7 +257,8 @@ def evaluate(inp: LandInput) -> dict:
             "crop": crop, "econ": econ, "grown_here": grown_here, "in_season": in_season,
             "rel": rel, "wfac": wfac, "water_mode": water_mode, "profit": profit_acre,
             "buyer": buyer, "seed": seed_info, "people": people, "harvest_kg_acre": harvest_kg_acre,
-            "mean_rel": mean_rel, "mean_wfac": float(np.mean(wfac)), "adapt": adapt,
+            "mean_rel": mean_rel, "mean_wfac": float(np.mean(wfac)), "adapt": adapt, "model": my,
+            "yield_q_ha": yield_q,
         }
 
     current = results[inp.current_crop]
@@ -239,6 +275,7 @@ def evaluate(inp: LandInput) -> dict:
         "crops": out,
         "what_if": {"salt_change": inp.salt_change, "rain_change_pct": inp.rain_change_pct,
                     "price_change_pct": inp.price_change_pct, "cost_change_pct": inp.cost_change_pct},
+        "yield_model": model_summary(),
         "_profits": {cid: r["profit"] for cid, r in results.items()},
     }
 
@@ -297,6 +334,10 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
         "profit_acre": summary, "buyer": r["buyer"], "seed": r["seed"],
         "nutrition": {k: (round(v, 1) if v is not None else None) for k, v in r["people"].items()},
         "harvest_kg_acre": round(r["harvest_kg_acre"]),
+        "yield": {"source": "model" if r["model"] else "state", "q_acre_no_salt": round((r["yield_q_ha"] or 0) * HA_PER_ACRE, 1),
+                  "factor": r["model"]["factor"] if r["model"] else 1.0,
+                  "district_t_ha": r["model"]["pred_t_ha"] if r["model"] else None, "state_t_ha": r["model"]["state_t_ha"] if r["model"] else None,
+                  "salt_limit": crop["salt"]["threshold"], "slope": crop["salt"]["slope"]},
         "reasons": reasons, "cautions": cautions, "confidence": conf, "confidence_reasons": conf_reasons,
         "sources": {
             "salt": crop["salt"]["source"], "yield": r["econ"].get("yield_source"), "cost": r["econ"].get("cost_source"),

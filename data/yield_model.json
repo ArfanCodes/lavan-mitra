@@ -1,0 +1,1227 @@
+{
+ "_about": "District yield model: gradient boosted trees on DES district crop yields 1997-98 to 2022-23. Learns a correction to the district's 3-year average; factor = prediction / recent state yield.",
+ "source": "apy_des",
+ "predicts_year": "2023-24",
+ "test": {
+  "rows_train": 46440,
+  "rows_test": 14673,
+  "test_years": "2018-19 to 2022-23",
+  "model": {
+   "mae_t_ha": 0.305,
+   "mape_pct": 18.5,
+   "median_ape_pct": 10.4
+  },
+  "baselines": {
+   "state_avg": {
+    "mae_t_ha": 0.446,
+    "mape_pct": 29.5,
+    "median_ape_pct": 15.9
+   },
+   "lag1": {
+    "mae_t_ha": 0.342,
+    "mape_pct": 19.9,
+    "median_ape_pct": 10.2
+   },
+   "mean3": {
+    "mae_t_ha": 0.315,
+    "mape_pct": 18.2,
+    "median_ape_pct": 10.8
+   },
+   "mean5": {
+    "mae_t_ha": 0.333,
+    "mape_pct": 18.9,
+    "median_ape_pct": 12.0
+   }
+  },
+  "by_crop": {
+   "barley": {
+    "n": 1242,
+    "model": {
+     "mae_t_ha": 0.317,
+     "mape_pct": 16.0,
+     "median_ape_pct": 8.4
+    },
+    "mean3": {
+     "mae_t_ha": 0.345,
+     "mape_pct": 16.6,
+     "median_ape_pct": 10.4
+    },
+    "state_avg": {
+     "mae_t_ha": 0.444,
+     "mape_pct": 22.7,
+     "median_ape_pct": 13.6
+    },
+    "log_sd": 0.237
+   },
+   "cotton": {
+    "n": 1522,
+    "model": {
+     "mae_t_ha": 0.535,
+     "mape_pct": 30.7,
+     "median_ape_pct": 17.4
+    },
+    "mean3": {
+     "mae_t_ha": 0.537,
+     "mape_pct": 28.9,
+     "median_ape_pct": 17.5
+    },
+    "state_avg": {
+     "mae_t_ha": 0.621,
+     "mape_pct": 37.6,
+     "median_ape_pct": 21.6
+    },
+    "log_sd": 0.364
+   },
+   "jowar": {
+    "n": 2155,
+    "model": {
+     "mae_t_ha": 0.28,
+     "mape_pct": 25.4,
+     "median_ape_pct": 17.1
+    },
+    "mean3": {
+     "mae_t_ha": 0.289,
+     "mape_pct": 25.2,
+     "median_ape_pct": 18.4
+    },
+    "state_avg": {
+     "mae_t_ha": 0.389,
+     "mape_pct": 37.5,
+     "median_ape_pct": 22.4
+    },
+    "log_sd": 0.319
+   },
+   "mustard": {
+    "n": 2596,
+    "model": {
+     "mae_t_ha": 0.16,
+     "mape_pct": 19.2,
+     "median_ape_pct": 11.3
+    },
+    "mean3": {
+     "mae_t_ha": 0.167,
+     "mape_pct": 19.0,
+     "median_ape_pct": 11.2
+    },
+    "state_avg": {
+     "mae_t_ha": 0.245,
+     "mape_pct": 30.7,
+     "median_ape_pct": 17.4
+    },
+    "log_sd": 0.263
+   },
+   "rice": {
+    "n": 4583,
+    "model": {
+     "mae_t_ha": 0.327,
+     "mape_pct": 14.6,
+     "median_ape_pct": 8.1
+    },
+    "mean3": {
+     "mae_t_ha": 0.342,
+     "mape_pct": 14.6,
+     "median_ape_pct": 8.8
+    },
+    "state_avg": {
+     "mae_t_ha": 0.516,
+     "mape_pct": 29.0,
+     "median_ape_pct": 14.2
+    },
+    "log_sd": 0.214
+   },
+   "wheat": {
+    "n": 2575,
+    "model": {
+     "mae_t_ha": 0.29,
+     "mape_pct": 12.8,
+     "median_ape_pct": 7.9
+    },
+    "mean3": {
+     "mae_t_ha": 0.294,
+     "mape_pct": 12.6,
+     "median_ape_pct": 8.0
+    },
+    "state_avg": {
+     "mae_t_ha": 0.469,
+     "mape_pct": 21.1,
+     "median_ape_pct": 13.2
+    },
+    "log_sd": 0.193
+   }
+  }
+ },
+ "districts": {
+  "krishna": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.76,
+     "state_t_ha": 2.38,
+     "factor": 1.158,
+     "last_t_ha": 2.81,
+     "mean5_t_ha": 2.68,
+     "years": 26,
+     "from": "Krishna"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.1,
+     "state_t_ha": 1.02,
+     "factor": 1.073,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 1.1,
+     "years": 17,
+     "from": "Krishna"
+    },
+    "rabi": {
+     "pred_t_ha": 4.23,
+     "state_t_ha": 3.77,
+     "factor": 1.124,
+     "last_t_ha": 7.24,
+     "mean5_t_ha": 4.41,
+     "years": 24,
+     "from": "Krishna"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 0.43,
+     "state_t_ha": 0.68,
+     "factor": 0.633,
+     "last_t_ha": 0.7,
+     "mean5_t_ha": 0.35,
+     "years": 20,
+     "from": "Krishna"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.71,
+     "state_t_ha": 3.09,
+     "factor": 1.201,
+     "last_t_ha": 3.97,
+     "mean5_t_ha": 3.73,
+     "years": 26,
+     "from": "Krishna"
+    },
+    "rabi": {
+     "pred_t_ha": 4.25,
+     "state_t_ha": 4.52,
+     "factor": 0.939,
+     "last_t_ha": 4.06,
+     "mean5_t_ha": 4.25,
+     "years": 26,
+     "from": "Krishna"
+    }
+   }
+  },
+  "wgodavari": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 1.81,
+     "state_t_ha": 2.38,
+     "factor": 0.761,
+     "last_t_ha": 2.79,
+     "mean5_t_ha": 2.25,
+     "years": 25,
+     "from": "West Godavari"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.15,
+     "state_t_ha": 1.02,
+     "factor": 1.125,
+     "last_t_ha": 1.06,
+     "mean5_t_ha": 1.2,
+     "years": 20,
+     "from": "West Godavari"
+    },
+    "rabi": {
+     "pred_t_ha": 3.84,
+     "state_t_ha": 3.77,
+     "factor": 1.02,
+     "last_t_ha": 5.04,
+     "mean5_t_ha": 4.11,
+     "years": 21,
+     "from": "West Godavari"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.18,
+     "state_t_ha": 3.09,
+     "factor": 1.028,
+     "last_t_ha": 3.33,
+     "mean5_t_ha": 3.3,
+     "years": 26,
+     "from": "West Godavari"
+    },
+    "rabi": {
+     "pred_t_ha": 5.51,
+     "state_t_ha": 4.52,
+     "factor": 1.219,
+     "last_t_ha": 5.68,
+     "mean5_t_ha": 5.41,
+     "years": 26,
+     "from": "West Godavari"
+    }
+   }
+  },
+  "egodavari": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.86,
+     "state_t_ha": 2.38,
+     "factor": 1.203,
+     "last_t_ha": 2.81,
+     "mean5_t_ha": 2.39,
+     "years": 26,
+     "from": "East Godavari"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 0.82,
+     "state_t_ha": 1.02,
+     "factor": 0.801,
+     "last_t_ha": 0.71,
+     "mean5_t_ha": 0.72,
+     "years": 24,
+     "from": "East Godavari"
+    },
+    "rabi": {
+     "pred_t_ha": 4.03,
+     "state_t_ha": 3.77,
+     "factor": 1.069,
+     "last_t_ha": 7.24,
+     "mean5_t_ha": 2.91,
+     "years": 20,
+     "from": "East Godavari"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.03,
+     "state_t_ha": 3.09,
+     "factor": 0.98,
+     "last_t_ha": 3.67,
+     "mean5_t_ha": 3.07,
+     "years": 26,
+     "from": "East Godavari"
+    },
+    "rabi": {
+     "pred_t_ha": 5.13,
+     "state_t_ha": 4.52,
+     "factor": 1.134,
+     "last_t_ha": 5.4,
+     "mean5_t_ha": 5.19,
+     "years": 26,
+     "from": "East Godavari"
+    }
+   }
+  },
+  "visakhapatnam": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 0.97,
+     "state_t_ha": 2.38,
+     "factor": 0.409,
+     "last_t_ha": 1.15,
+     "mean5_t_ha": 1.04,
+     "years": 24,
+     "from": "Visakhapatnam"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 0.89,
+     "state_t_ha": 1.02,
+     "factor": 0.87,
+     "last_t_ha": 1.05,
+     "mean5_t_ha": 0.75,
+     "years": 25,
+     "from": "Visakhapatnam"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.85,
+     "state_t_ha": 3.09,
+     "factor": 0.924,
+     "last_t_ha": 3.36,
+     "mean5_t_ha": 2.47,
+     "years": 26,
+     "from": "Visakhapatnam"
+    },
+    "rabi": {
+     "pred_t_ha": 3.28,
+     "state_t_ha": 4.52,
+     "factor": 0.726,
+     "last_t_ha": 3.0,
+     "mean5_t_ha": 2.99,
+     "years": 26,
+     "from": "Visakhapatnam"
+    }
+   }
+  },
+  "bapatla": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 3.03,
+     "state_t_ha": 2.38,
+     "factor": 1.274,
+     "last_t_ha": 3.25,
+     "mean5_t_ha": 2.94,
+     "years": 26,
+     "from": "Guntur"
+    },
+    "rabi": {
+     "pred_t_ha": 4.25,
+     "state_t_ha": 2.05,
+     "factor": 2.073,
+     "last_t_ha": 3.0,
+     "mean5_t_ha": 4.21,
+     "years": 6,
+     "from": "Guntur"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.13,
+     "state_t_ha": 1.02,
+     "factor": 1.109,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 0.92,
+     "years": 20,
+     "from": "Guntur"
+    },
+    "rabi": {
+     "pred_t_ha": 6.03,
+     "state_t_ha": 3.77,
+     "factor": 1.6,
+     "last_t_ha": 7.92,
+     "mean5_t_ha": 6.01,
+     "years": 26,
+     "from": "Guntur"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 0.05,
+     "state_t_ha": 0.68,
+     "factor": 0.078,
+     "last_t_ha": 0.04,
+     "mean5_t_ha": 0.2,
+     "years": 21,
+     "from": "Guntur"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.6,
+     "state_t_ha": 3.09,
+     "factor": 1.166,
+     "last_t_ha": 4.2,
+     "mean5_t_ha": 3.64,
+     "years": 26,
+     "from": "Guntur"
+    },
+    "rabi": {
+     "pred_t_ha": 3.89,
+     "state_t_ha": 4.52,
+     "factor": 0.861,
+     "last_t_ha": 3.98,
+     "mean5_t_ha": 3.89,
+     "years": 26,
+     "from": "Guntur"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 1.4,
+     "state_t_ha": 1.3,
+     "factor": 1.074,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 1.32,
+     "years": 3,
+     "from": "Guntur"
+    }
+   }
+  },
+  "prakasam": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 1.76,
+     "state_t_ha": 2.38,
+     "factor": 0.739,
+     "last_t_ha": 1.7,
+     "mean5_t_ha": 1.5,
+     "years": 26,
+     "from": "Prakasam"
+    },
+    "rabi": {
+     "pred_t_ha": 2.31,
+     "state_t_ha": 2.05,
+     "factor": 1.128,
+     "last_t_ha": 2.81,
+     "mean5_t_ha": 2.2,
+     "years": 10,
+     "from": "Prakasam"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.23,
+     "state_t_ha": 1.02,
+     "factor": 1.199,
+     "last_t_ha": 1.15,
+     "mean5_t_ha": 1.09,
+     "years": 25,
+     "from": "Prakasam"
+    },
+    "rabi": {
+     "pred_t_ha": 1.56,
+     "state_t_ha": 3.77,
+     "factor": 0.415,
+     "last_t_ha": 2.17,
+     "mean5_t_ha": 1.13,
+     "years": 26,
+     "from": "Prakasam"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 0.85,
+     "state_t_ha": 0.68,
+     "factor": 1.256,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 0.6,
+     "years": 16,
+     "from": "Prakasam"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.35,
+     "state_t_ha": 3.09,
+     "factor": 1.085,
+     "last_t_ha": 3.3,
+     "mean5_t_ha": 3.44,
+     "years": 26,
+     "from": "Prakasam"
+    },
+    "rabi": {
+     "pred_t_ha": 3.51,
+     "state_t_ha": 4.52,
+     "factor": 0.777,
+     "last_t_ha": 3.62,
+     "mean5_t_ha": 3.5,
+     "years": 26,
+     "from": "Prakasam"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 1.27,
+     "state_t_ha": 1.3,
+     "factor": 0.976,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 1.19,
+     "years": 3,
+     "from": "Prakasam"
+    }
+   }
+  },
+  "nellore": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.52,
+     "state_t_ha": 2.38,
+     "factor": 1.059,
+     "last_t_ha": 1.88,
+     "mean5_t_ha": 2.13,
+     "years": 26,
+     "from": "Sri Potti Sriramulu Nellore"
+    },
+    "rabi": {
+     "pred_t_ha": 2.99,
+     "state_t_ha": 2.05,
+     "factor": 1.461,
+     "last_t_ha": 2.81,
+     "mean5_t_ha": 2.74,
+     "years": 10,
+     "from": "Sri Potti Sriramulu Nellore"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.14,
+     "state_t_ha": 1.02,
+     "factor": 1.119,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 1.2,
+     "years": 15,
+     "from": "Sri Potti Sriramulu Nellore"
+    },
+    "rabi": {
+     "pred_t_ha": 1.99,
+     "state_t_ha": 3.77,
+     "factor": 0.527,
+     "last_t_ha": 3.14,
+     "mean5_t_ha": 1.66,
+     "years": 25,
+     "from": "Sri Potti Sriramulu Nellore"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 0.58,
+     "state_t_ha": 0.68,
+     "factor": 0.858,
+     "last_t_ha": 0.67,
+     "mean5_t_ha": 0.5,
+     "years": 5,
+     "from": "Sri Potti Sriramulu Nellore"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.83,
+     "state_t_ha": 3.09,
+     "factor": 1.24,
+     "last_t_ha": 3.87,
+     "mean5_t_ha": 3.72,
+     "years": 26,
+     "from": "Sri Potti Sriramulu Nellore"
+    },
+    "rabi": {
+     "pred_t_ha": 4.46,
+     "state_t_ha": 4.52,
+     "factor": 0.986,
+     "last_t_ha": 4.58,
+     "mean5_t_ha": 4.3,
+     "years": 26,
+     "from": "Sri Potti Sriramulu Nellore"
+    }
+   }
+  },
+  "ramnad": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.42,
+     "state_t_ha": 1.82,
+     "factor": 1.328,
+     "last_t_ha": 1.91,
+     "mean5_t_ha": 2.37,
+     "years": 17,
+     "from": "Ramanathapuram"
+    },
+    "rabi": {
+     "pred_t_ha": 1.16,
+     "state_t_ha": 2.2,
+     "factor": 0.527,
+     "last_t_ha": 0.82,
+     "mean5_t_ha": 0.92,
+     "years": 10,
+     "from": "Ramanathapuram"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 0.68,
+     "state_t_ha": 1.01,
+     "factor": 0.667,
+     "last_t_ha": 0.83,
+     "mean5_t_ha": 0.81,
+     "years": 10,
+     "from": "Ramanathapuram"
+    },
+    "rabi": {
+     "pred_t_ha": 1.06,
+     "state_t_ha": 0.84,
+     "factor": 1.256,
+     "last_t_ha": 0.27,
+     "mean5_t_ha": 1.42,
+     "years": 10,
+     "from": "Ramanathapuram"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.01,
+     "state_t_ha": 3.36,
+     "factor": 0.598,
+     "last_t_ha": 0.87,
+     "mean5_t_ha": 1.75,
+     "years": 24,
+     "from": "Ramanathapuram"
+    }
+   }
+  },
+  "nagapattinam": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.11,
+     "state_t_ha": 1.82,
+     "factor": 1.159,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 2.13,
+     "years": 17,
+     "from": "Nagapattinam"
+    },
+    "rabi": {
+     "pred_t_ha": 2.24,
+     "state_t_ha": 2.2,
+     "factor": 1.021,
+     "last_t_ha": 1.14,
+     "mean5_t_ha": 3.02,
+     "years": 10,
+     "from": "Nagapattinam"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.76,
+     "state_t_ha": 3.36,
+     "factor": 0.82,
+     "last_t_ha": 3.23,
+     "mean5_t_ha": 2.96,
+     "years": 25,
+     "from": "Nagapattinam"
+    },
+    "rabi": {
+     "pred_t_ha": 3.89,
+     "state_t_ha": 4.03,
+     "factor": 0.964,
+     "last_t_ha": 3.98,
+     "mean5_t_ha": 4.12,
+     "years": 6,
+     "from": "Nagapattinam"
+    }
+   }
+  },
+  "thoothukudi": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 1.92,
+     "state_t_ha": 1.82,
+     "factor": 1.051,
+     "last_t_ha": 1.9,
+     "mean5_t_ha": 1.98,
+     "years": 20,
+     "from": "Thoothukkudi"
+    },
+    "rabi": {
+     "pred_t_ha": 1.13,
+     "state_t_ha": 2.2,
+     "factor": 0.516,
+     "last_t_ha": 0.66,
+     "mean5_t_ha": 1.35,
+     "years": 10,
+     "from": "Thoothukkudi"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 0.88,
+     "state_t_ha": 1.01,
+     "factor": 0.87,
+     "last_t_ha": 1.09,
+     "mean5_t_ha": 0.84,
+     "years": 10,
+     "from": "Thoothukkudi"
+    },
+    "rabi": {
+     "pred_t_ha": 0.95,
+     "state_t_ha": 0.84,
+     "factor": 1.123,
+     "last_t_ha": 1.33,
+     "mean5_t_ha": 1.55,
+     "years": 11,
+     "from": "Thoothukkudi"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.66,
+     "state_t_ha": 3.36,
+     "factor": 1.087,
+     "last_t_ha": 3.85,
+     "mean5_t_ha": 3.76,
+     "years": 25,
+     "from": "Thoothukkudi"
+    },
+    "rabi": {
+     "pred_t_ha": 3.81,
+     "state_t_ha": 4.03,
+     "factor": 0.946,
+     "last_t_ha": 4.3,
+     "mean5_t_ha": 3.92,
+     "years": 6,
+     "from": "Thoothukkudi"
+    }
+   }
+  },
+  "cuddalore": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 1.41,
+     "state_t_ha": 1.82,
+     "factor": 0.772,
+     "last_t_ha": 1.35,
+     "mean5_t_ha": 1.59,
+     "years": 20,
+     "from": "Cuddalore"
+    },
+    "rabi": {
+     "pred_t_ha": 2.07,
+     "state_t_ha": 2.2,
+     "factor": 0.943,
+     "last_t_ha": 1.79,
+     "mean5_t_ha": 2.34,
+     "years": 10,
+     "from": "Cuddalore"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.01,
+     "state_t_ha": 1.01,
+     "factor": 0.998,
+     "last_t_ha": 1.07,
+     "mean5_t_ha": 1.14,
+     "years": 18,
+     "from": "Cuddalore"
+    },
+    "rabi": {
+     "pred_t_ha": 0.92,
+     "state_t_ha": 0.84,
+     "factor": 1.088,
+     "last_t_ha": 1.0,
+     "mean5_t_ha": 1.0,
+     "years": 8,
+     "from": "Cuddalore"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.37,
+     "state_t_ha": 3.36,
+     "factor": 1.001,
+     "last_t_ha": 3.58,
+     "mean5_t_ha": 3.53,
+     "years": 25,
+     "from": "Cuddalore"
+    },
+    "rabi": {
+     "pred_t_ha": 3.94,
+     "state_t_ha": 4.03,
+     "factor": 0.979,
+     "last_t_ha": 4.07,
+     "mean5_t_ha": 3.98,
+     "years": 6,
+     "from": "Cuddalore"
+    }
+   }
+  },
+  "s24pgs": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 3.63,
+     "state_t_ha": 3.72,
+     "factor": 0.975,
+     "last_t_ha": 5.05,
+     "mean5_t_ha": 3.6,
+     "years": 26,
+     "from": "South 24 Parganas"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.24,
+     "state_t_ha": 1.24,
+     "factor": 1.003,
+     "last_t_ha": 1.12,
+     "mean5_t_ha": 1.06,
+     "years": 25,
+     "from": "South 24 Parganas"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.57,
+     "state_t_ha": 2.85,
+     "factor": 0.9,
+     "last_t_ha": 2.5,
+     "mean5_t_ha": 2.4,
+     "years": 26,
+     "from": "South 24 Parganas"
+    },
+    "rabi": {
+     "pred_t_ha": 4.08,
+     "state_t_ha": 3.63,
+     "factor": 1.125,
+     "last_t_ha": 4.1,
+     "mean5_t_ha": 3.99,
+     "years": 26,
+     "from": "South 24 Parganas"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 3.19,
+     "state_t_ha": 3.05,
+     "factor": 1.048,
+     "last_t_ha": 3.29,
+     "mean5_t_ha": 2.81,
+     "years": 26,
+     "from": "South 24 Parganas"
+    }
+   }
+  },
+  "n24pgs": {
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.49,
+     "state_t_ha": 1.24,
+     "factor": 1.202,
+     "last_t_ha": 1.49,
+     "mean5_t_ha": 1.44,
+     "years": 25,
+     "from": "North 24 Parganas"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 3.21,
+     "state_t_ha": 2.85,
+     "factor": 1.124,
+     "last_t_ha": 3.11,
+     "mean5_t_ha": 3.09,
+     "years": 26,
+     "from": "North 24 Parganas"
+    },
+    "rabi": {
+     "pred_t_ha": 3.63,
+     "state_t_ha": 3.63,
+     "factor": 1.001,
+     "last_t_ha": 3.61,
+     "mean5_t_ha": 3.66,
+     "years": 26,
+     "from": "North 24 Parganas"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 3.19,
+     "state_t_ha": 3.05,
+     "factor": 1.049,
+     "last_t_ha": 3.29,
+     "mean5_t_ha": 2.81,
+     "years": 26,
+     "from": "North 24 Parganas"
+    }
+   }
+  },
+  "pmedinipur": {
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.04,
+     "state_t_ha": 1.24,
+     "factor": 0.84,
+     "last_t_ha": 0.99,
+     "mean5_t_ha": 0.97,
+     "years": 25,
+     "from": "Purba Medinipur"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.62,
+     "state_t_ha": 2.85,
+     "factor": 0.917,
+     "last_t_ha": 2.74,
+     "mean5_t_ha": 2.43,
+     "years": 25,
+     "from": "Purba Medinipur"
+    },
+    "rabi": {
+     "pred_t_ha": 3.95,
+     "state_t_ha": 3.63,
+     "factor": 1.088,
+     "last_t_ha": 3.93,
+     "mean5_t_ha": 3.97,
+     "years": 25,
+     "from": "Purba Medinipur"
+    }
+   }
+  },
+  "kachchh": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 3.06,
+     "state_t_ha": 2.38,
+     "factor": 1.287,
+     "last_t_ha": 4.74,
+     "mean5_t_ha": 2.72,
+     "years": 25,
+     "from": "Kachchh"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 2.05,
+     "state_t_ha": 1.98,
+     "factor": 1.034,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 2.0,
+     "years": 26,
+     "from": "Kachchh"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 2.92,
+     "state_t_ha": 3.19,
+     "factor": 0.914,
+     "last_t_ha": 2.71,
+     "mean5_t_ha": 2.83,
+     "years": 26,
+     "from": "Kachchh"
+    }
+   }
+  },
+  "bharuch": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.62,
+     "state_t_ha": 2.38,
+     "factor": 1.101,
+     "last_t_ha": 3.14,
+     "mean5_t_ha": 2.33,
+     "years": 25,
+     "from": "Bharuch"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.51,
+     "state_t_ha": 1.43,
+     "factor": 1.057,
+     "last_t_ha": 1.37,
+     "mean5_t_ha": 1.27,
+     "years": 26,
+     "from": "Bharuch"
+    },
+    "rabi": {
+     "pred_t_ha": 1.33,
+     "state_t_ha": 1.33,
+     "factor": 1.003,
+     "last_t_ha": 1.2,
+     "mean5_t_ha": 1.21,
+     "years": 26,
+     "from": "Bharuch"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.88,
+     "state_t_ha": 1.98,
+     "factor": 0.948,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 1.76,
+     "years": 19,
+     "from": "Bharuch"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 1.98,
+     "state_t_ha": 2.37,
+     "factor": 0.834,
+     "last_t_ha": 1.76,
+     "mean5_t_ha": 1.73,
+     "years": 25,
+     "from": "Bharuch"
+    },
+    "rabi": {
+     "pred_t_ha": 2.55,
+     "state_t_ha": 2.94,
+     "factor": 0.867,
+     "last_t_ha": 2.47,
+     "mean5_t_ha": 2.52,
+     "years": 22,
+     "from": "Bharuch"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 2.11,
+     "state_t_ha": 3.19,
+     "factor": 0.662,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 1.98,
+     "years": 26,
+     "from": "Bharuch"
+    }
+   }
+  },
+  "bhal": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.42,
+     "state_t_ha": 2.38,
+     "factor": 1.016,
+     "last_t_ha": 2.56,
+     "mean5_t_ha": 2.03,
+     "years": 24,
+     "from": "Ahmedabad"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.28,
+     "state_t_ha": 1.43,
+     "factor": 0.896,
+     "last_t_ha": 1.37,
+     "mean5_t_ha": 1.22,
+     "years": 10,
+     "from": "Ahmedabad"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.59,
+     "state_t_ha": 1.98,
+     "factor": 0.801,
+     "last_t_ha": 0.55,
+     "mean5_t_ha": 1.65,
+     "years": 26,
+     "from": "Ahmedabad"
+    }
+   },
+   "rice": {
+    "kharif": {
+     "pred_t_ha": 2.62,
+     "state_t_ha": 2.37,
+     "factor": 1.107,
+     "last_t_ha": 2.81,
+     "mean5_t_ha": 2.11,
+     "years": 25,
+     "from": "Ahmedabad"
+    },
+    "rabi": {
+     "pred_t_ha": 3.14,
+     "state_t_ha": 2.94,
+     "factor": 1.07,
+     "last_t_ha": 3.08,
+     "mean5_t_ha": 3.24,
+     "years": 19,
+     "from": "Ahmedabad"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 2.59,
+     "state_t_ha": 3.19,
+     "factor": 0.809,
+     "last_t_ha": 2.35,
+     "mean5_t_ha": 2.55,
+     "years": 26,
+     "from": "Ahmedabad"
+    }
+   }
+  },
+  "jamnagar": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 3.76,
+     "state_t_ha": 2.38,
+     "factor": 1.58,
+     "last_t_ha": 5.62,
+     "mean5_t_ha": 3.08,
+     "years": 25,
+     "from": "Jamnagar"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 2.06,
+     "state_t_ha": 1.98,
+     "factor": 1.039,
+     "last_t_ha": 2.22,
+     "mean5_t_ha": 1.99,
+     "years": 23,
+     "from": "Jamnagar"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 3.95,
+     "state_t_ha": 3.19,
+     "factor": 1.235,
+     "last_t_ha": 4.25,
+     "mean5_t_ha": 3.87,
+     "years": 26,
+     "from": "Jamnagar"
+    }
+   }
+  },
+  "bhavnagar": {
+   "cotton": {
+    "kharif": {
+     "pred_t_ha": 2.74,
+     "state_t_ha": 2.38,
+     "factor": 1.153,
+     "last_t_ha": 3.11,
+     "mean5_t_ha": 2.45,
+     "years": 25,
+     "from": "Bhavnagar"
+    }
+   },
+   "jowar": {
+    "kharif": {
+     "pred_t_ha": 1.49,
+     "state_t_ha": 1.43,
+     "factor": 1.038,
+     "last_t_ha": 1.43,
+     "mean5_t_ha": 1.46,
+     "years": 17,
+     "from": "Bhavnagar"
+    },
+    "rabi": {
+     "pred_t_ha": 1.65,
+     "state_t_ha": 1.33,
+     "factor": 1.242,
+     "last_t_ha": 1.57,
+     "mean5_t_ha": 1.43,
+     "years": 10,
+     "from": "Bhavnagar"
+    }
+   },
+   "mustard": {
+    "rabi": {
+     "pred_t_ha": 1.95,
+     "state_t_ha": 1.98,
+     "factor": 0.988,
+     "last_t_ha": 2.0,
+     "mean5_t_ha": 1.9,
+     "years": 22,
+     "from": "Bhavnagar"
+    }
+   },
+   "wheat": {
+    "rabi": {
+     "pred_t_ha": 3.16,
+     "state_t_ha": 3.19,
+     "factor": 0.99,
+     "last_t_ha": 3.08,
+     "mean5_t_ha": 3.2,
+     "years": 26,
+     "from": "Bhavnagar"
+    }
+   }
+  }
+ }
+}

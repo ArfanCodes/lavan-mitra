@@ -15,7 +15,7 @@ from app.schemas import FeedbackRequest, LandRequest, LookupRequest, QuestionReq
 
 router = APIRouter(prefix="/api")
 REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-LANGS = {"te": "తెలుగు", "ta": "தமிழ்", "bn": "বাংলা", "gu": "ગુજરાતી", "hi": "हिन्दी", "en": "English"}
+LANGS = {"te": "తెలుగు", "ta": "தமிழ்", "bn": "বাংলা", "gu": "ગુજરાતી", "hi": "हिन्दी", "mr": "मराठी", "kn": "ಕನ್ನಡ", "ml": "മലയാളം", "pa": "ਪੰਜਾਬੀ", "od": "ଓଡ଼ିଆ", "en": "English"}
 
 
 @router.get("/meta")

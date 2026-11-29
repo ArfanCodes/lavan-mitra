@@ -18,7 +18,7 @@ def _known_district(v: str) -> str:
 DistrictId = Annotated[str, Field(min_length=2, max_length=30, pattern=r"^[a-z0-9]+$"), AfterValidator(_known_district)]
 CropId = Literal["rice", "csr_rice", "wheat", "barley", "jowar", "mustard", "cotton", "quinoa", "salicornia"]
 Season = Literal["kharif", "rabi"]
-Lang = Literal["te", "ta", "bn", "gu", "hi", "en"]
+Lang = Literal["te", "ta", "bn", "gu", "hi", "en", "mr", "kn", "ml", "pa", "od"]
 PHONE_RE = re.compile(r"^(?:\+?91)?([6-9]\d{9})$")
 
 
@@ -210,3 +210,14 @@ class TranslateRequest(BaseModel):
                 raise ValueError("Each text must be 1 to 500 characters.")
             out.append(t)
         return out
+
+
+class UnderstandRequest(BaseModel):
+    transcript: str = Field(..., min_length=1, max_length=1000)
+    language: Lang = "en"
+    asked: Optional[Literal["district", "crop", "season", "salt", "soil"]] = None
+
+    @field_validator("transcript")
+    @classmethod
+    def ok(cls, v):
+        return clean_text(v)

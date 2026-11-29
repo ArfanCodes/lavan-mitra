@@ -54,7 +54,7 @@
   }
 
   // ------------------------------------------------------------------ state and i18n
-  const LANG_NAMES = { te: "తెలుగు", ta: "தமிழ்", bn: "বাংলা", gu: "ગુજરાતી", hi: "हिन्दी", en: "English" };
+  const LANG_NAMES = { te: "తెలుగు", ta: "தமிழ்", bn: "বাংলা", gu: "ગુજરાતી", hi: "हिन्दी", mr: "मराठी", kn: "ಕನ್ನಡ", ml: "മലയാളം", pa: "ਪੰਜਾਬੀ", od: "ଓଡ଼ିଆ", en: "English" };
   const S = {
     lang: "en", meta: null, user: null, csrf: null,
     f: { step: 1, district: null, crop: null, season: null, salt: null, heard: null, advice: null, showMore: false, audioCache: {} },
@@ -106,26 +106,51 @@
   const Voice = {
     rec: null, chunks: [], stream: null, timer: null,
     supported() { return !!(navigator.mediaDevices && window.MediaRecorder); },
-    async start(onStop) {
+    async start(onStop, opts) {
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      this.heard = false;
+      if (opts && opts.auto) this.watchSilence();
       const type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
       this.rec = new MediaRecorder(this.stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
       this.chunks = [];
       this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
       this.rec.onstop = () => {
         this.stream.getTracks().forEach((tr) => tr.stop());
-        clearTimeout(this.timer);
-        onStop(new Blob(this.chunks, { type: (this.rec.mimeType || "audio/webm").split(";")[0] }));
+        clearTimeout(this.timer); clearInterval(this.vad);
+        if (this.ctx) { this.ctx.close().catch(() => {}); this.ctx = null; }
+        onStop(new Blob(this.chunks, { type: (this.rec.mimeType || "audio/webm").split(";")[0] }), this.heard);
       };
       this.rec.start();
       this.timer = setTimeout(() => this.stop(), 25000);
     },
+    // Stops by itself about 1.3 s after the farmer stops talking, or after 7 s if nothing was said.
+    watchSilence() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AC();
+        const an = this.ctx.createAnalyser(); an.fftSize = 1024;
+        this.ctx.createMediaStreamSource(this.stream).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        let floor = 0.01, quietSince = Date.now(); const begun = Date.now();
+        this.vad = setInterval(() => {
+          an.getFloatTimeDomainData(buf);
+          let sum = 0; for (const x of buf) sum += x * x;
+          const rms = Math.sqrt(sum / buf.length);
+          if (!this.heard) floor = Math.min(0.05, floor * 0.95 + rms * 0.05);
+          const loud = rms > Math.max(0.02, floor * 2.5);
+          if (loud) { this.heard = true; quietSince = Date.now(); }
+          if (this.onLevel) this.onLevel(rms);
+          if (this.heard && Date.now() - quietSince > 1300) this.stop();
+          if (!this.heard && Date.now() - begun > 7000) this.stop();
+        }, 100);
+      } catch (e) { this.heard = true; /* no analyser: tap to stop */ }
+    },
     stop() { if (this.rec && this.rec.state === "recording") this.rec.stop(); },
-    async transcribe(blob) {
+    async transcribe(blob, lang) {
       const fd = new FormData();
       const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
       fd.append("audio", blob, "speech." + ext);
-      fd.append("language", S.lang);
+      fd.append("language", lang || S.lang);
       return api("/api/voice/stt", { method: "POST", form: fd });
     },
   };
@@ -155,6 +180,16 @@
       currentAudio = new Audio(url);
       await currentAudio.play();
     } catch (e) { if (btn) toast(t("voice_off")); } finally { if (btn) btn.disabled = false; }
+  }
+  async function sayAndWait(localText) {
+    try {
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      const key = "L|" + S.lang + "|" + localText;
+      let url = S.f.audioCache[key];
+      if (!url) url = S.f.audioCache[key] = await prepareAudio(localText, true);
+      const a = currentAudio = new Audio(url);
+      await new Promise((res) => { a.onended = res; a.onerror = res; a.onpause = res; a.play().catch(res); });
+    } catch (e) { /* the question is on screen */ }
   }
   async function prepareAudio(englishText, alreadyLocal) {
     let text = englishText;
@@ -337,37 +372,140 @@
   };
 
   function stepper() {
-    const st = ["step_language", "step_land", "step_confirm", "step_advice"];
-    return h("div", { class: "steps", "aria-label": "Progress" }, st.map((k, i) => {
-      const n = i + 1, done = n < S.f.step;
-      return done
-        ? h("button", { type: "button", class: "done", onclick: () => { S.f.step = n; if (n < 4) S.f.advice = null; route(); } }, t(k))
-        : h("div", { class: n === S.f.step ? "on" : null, "aria-current": n === S.f.step ? "step" : null }, t(k));
-    }));
+    const onAdvice = S.f.step === 4;
+    return h("div", { class: "steps two", "aria-label": "Progress" },
+      onAdvice ? h("button", { type: "button", class: "done", onclick: () => { S.f.step = 1; S.f.advice = null; route(); } }, t("step_land"))
+        : h("div", { class: "on", "aria-current": "step" }, t("step_land")),
+      h("div", { class: onAdvice ? "on" : null, "aria-current": onAdvice ? "step" : null }, t("step_advice")));
   }
   function backBar() {
     const f = S.f;
     return h("div", { class: "backbar" }, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
       if (f.step <= 1) { location.hash = "#home"; return; }
-      f.step -= 1; if (f.step < 4) f.advice = null; route();
+      f.step = 1; f.advice = null; route();
     } }, "← " + t("back")));
   }
 
   ROUTES.advice = async (v) => {
     const f = S.f;
-    if (f.step > 2 && !(f.district && f.crop && f.season)) f.step = 2;
+    if (f.step === 3) f.step = 4;
+    if (f.step === 4 && !(f.district && f.crop && f.season && f.salt)) f.step = 1;
     v.append(backBar(), h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
-    if (f.step === 1) {
-      const box = h("div", { class: "card" }, h("h2", { text: t("choose_language") }));
-      const grid = h("div", { class: "langs", style: "margin-top:14px" });
-      for (const [code, name] of Object.entries(LANG_NAMES))
-        grid.append(h("button", { class: "lang", type: "button", lang: code, "aria-pressed": String(S.lang === code), onclick: () => { setLang(code); f.step = 2; route(); } }, name));
-      box.append(grid); v.append(box); return;
-    }
     if (f.step === 2) return adviceStep2(v);
-    if (f.step === 3) return adviceStep3(v);
-    return adviceStep4(v);
+    if (f.step === 4) return adviceStep4(v);
+    return adviceVoice(v);
   };
+
+  // Voice conversation: the farmer talks, the details fill in, the app asks for anything missing, then shows advice.
+  const NEEDS = ["district", "crop", "season", "salt"];
+  function missingField(f) {
+    for (const k of NEEDS) if (!f[k]) return k;
+    if (f.salt === "card" && f.soil_ec == null) return "soil";
+    return null;
+  }
+  function keywordFields(native, english) {
+    const a = matchLand(native), b = matchLand(english || "");
+    const out = {};
+    for (const k of ["district", "crop", "season", "salt"]) if (a[k] || b[k]) out[k] = a[k] || b[k];
+    const num = ((english || "") + " " + native).match(/(\d+(?:\.\d+)?)/);
+    if (num && (S.f.asked === "soil" || /card|ec\b|test/i.test(english || native))) { out.soil_ec = Number(num[1]); out.salt = "card"; }
+    return out;
+  }
+  function adviceVoice(v) {
+    const f = S.f;
+    const gen = S.voiceGen = (S.voiceGen || 0) + 1;
+    const alive = () => gen === S.voiceGen && location.hash === "#advice" && S.f.step === 1;
+    f.chat = f.chat || [{ who: "app", key: "ask_start" }];
+    let fails = 0, mode = "idle";
+    const chat = h("div", { class: "chat", role: "log", "aria-live": "polite" });
+    const status = h("div", { class: "vstatus", role: "status" });
+    const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
+      h("span", { class: "orb-ic" }, icon("mic", "#fff", 40)));
+    const reflect = h("div", { class: "orb-reflect", "aria-hidden": "true" });
+    Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
+    const details = h("dl", { class: "vdetails" });
+    const go = h("button", { class: "btn btn-p btn-lg", type: "button", onclick: () => showAdvice() });
+    const byHand = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.step = 2; route(); } });
+    const detailsHead = h("h2"), restart = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
+      stopAll(); Object.assign(f, { district: null, crop: null, season: null, salt: null, soil_ec: null, asked: null, chat: null, langSet: false, advice: null }); route();
+    } });
+    let fresh = [];
+    function paint() {
+      orb.setAttribute("aria-label", t("tap_to_talk"));
+      chat.replaceChildren(...f.chat.map((m) => h("div", { class: "msg " + m.who, lang: m.who === "me" ? m.lang || null : null }, m.key ? t(m.key) : m.text)));
+      chat.scrollTop = chat.scrollHeight;
+      const d = f.district ? districtById(f.district) : null;
+      const saltTxt = f.salt ? (f.salt === "card" ? t("salt_card") + (f.soil_ec != null ? " · EC " + f.soil_ec : "") : t("salt_" + f.salt)) : "";
+      const rows = [["district", t("district"), d ? dName(d) + " · " + d.state : ""], ["crop", t("grows_now"), f.crop ? cropName(f.crop) : ""],
+        ["season", t("season"), f.season ? t(f.season) : ""], ["salt", t("salt_q_short"), saltTxt]];
+      details.replaceChildren(...rows.flatMap(([k, label, val]) => [h("dt", { text: label }),
+        h("dd", { class: (val ? "" : "miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })]));
+      fresh = [];
+      detailsHead.textContent = t("your_details"); restart.textContent = t("start_again");
+      go.textContent = t("show_advice"); go.disabled = !!missingField(f);
+      byHand.textContent = t("choose_by_hand");
+      setMode(mode);
+    }
+    function setMode(m) {
+      mode = m;
+      orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
+      if (m !== "live") orb.style.setProperty("--lvl", "0");
+      status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking" : "tap_to_talk");
+    }
+    function stopAll() { S.voiceGen++; Voice.stop(); if (currentAudio) { currentAudio.pause(); currentAudio = null; } }
+    function showAdvice() { stopAll(); f.step = 4; f.showMore = false; f.advice = null; route(); }
+    async function listen() {
+      if (!alive()) return;
+      if (!Voice.supported()) { toast(t("voice_off")); return; }
+      try { await Voice.start(onAudio, { auto: true }); setMode("live"); }
+      catch (e) { toast(t("mic_blocked")); setMode("idle"); }
+    }
+    async function say(key) {
+      f.chat.push({ who: "app", key }); paint();
+      if (!alive()) return;
+      setMode("speaking"); await sayAndWait(t(key));
+    }
+    async function onAudio(blob, heard) {
+      if (!alive()) return;
+      setMode("busy");
+      let r = null;
+      if (heard) { try { r = await Voice.transcribe(blob, f.langSet ? S.lang : "unknown"); } catch (e) { r = null; } }
+      if (!alive()) return;
+      if (!r || !r.transcript) { fails++; await say("did_not_hear"); if (fails < 3) listen(); else setMode("idle"); return; }
+      if (!f.langSet && r.language && LANG_NAMES[r.language]) {
+        f.langSet = true;
+        if (r.language !== S.lang) { setLang(r.language); renderChrome(); }
+      }
+      f.chat.push({ who: "me", text: r.transcript, lang: S.lang }); paint();
+      let u;
+      try { u = await api("/api/voice/understand", { method: "POST", body: { transcript: r.transcript, language: S.lang, asked: f.asked || null } }); }
+      catch (e) { u = { fields: {}, by: "keywords", english: "" }; }
+      if (!alive()) return;
+      const fl = u.by === "keywords" ? keywordFields(r.transcript, u.english) : u.fields;
+      for (const k of NEEDS) if (fl[k]) { f[k] = fl[k]; fresh.push(k); }
+      if (fl.soil_ec != null) { f.soil_ec = fl.soil_ec; f.salt = "card"; fresh.push("salt"); }
+      f.advice = null;
+      const need = missingField(f);
+      const placeMissing = need === "district" && fl.place_heard && !fl.district;
+      fails = need && need === f.asked && !fresh.length ? fails + 1 : 0;
+      f.asked = need;
+      paint();
+      if (!need) { await say("all_set"); if (alive()) showAdvice(); return; }
+      await say(placeMissing ? "not_covered" : "ask_" + need);
+      if (fails < 3) listen(); else setMode("idle");
+    }
+    orb.addEventListener("click", () => {
+      if (mode === "live") { Voice.stop(); return; }
+      if (mode === "busy") return;
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      fails = 0; listen();
+    });
+    v.append(h("div", { class: "card land-box vbox" },
+      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)),
+      h("div", { class: "lb-form" }, h("div", { class: "lb-head" }, detailsHead, restart), details,
+        h("div", { class: "rowacts" }, go, byHand))));
+    paint();
+  }
 
   function adviceStep2(v) {
     const f = S.f;
@@ -485,7 +623,7 @@
             if (!f.crop) { formErr.textContent = t("need_crop"); cropBtns[0].focus(); return; }
             if (!f.salt) { formErr.textContent = t("need_salt"); saltBtns[0].focus(); return; }
             if (f.salt === "card" && f.soil_ec == null) { formErr.textContent = t("need_soil"); soil.focus(); return; }
-            f.step = 3; route();
+            f.step = 4; f.showMore = false; f.advice = null; route();
           } }, t("next"))))));
   }
 
@@ -563,6 +701,7 @@
     translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
     const sal = res.salinity, cls = saltClass(sal.ece), fromTest = sal.source === "soil test", ok = saltOk(sal, cur);
+    const pick = h("select", { id: "f-pick" }, h("option", { value: "" }, t("choose_crop")), res.crops.map((c) => h("option", { value: c.id }, cropName(c.id))));
     const causeDd = h("dd", { text: res.district.cause || "" });
     if (res.district.cause) translateList([res.district.cause]).then((tr) => { causeDd.textContent = tr[0]; });
     const confCap = sal.confidence.charAt(0).toUpperCase() + sal.confidence.slice(1);
@@ -579,14 +718,51 @@
         res.district.cause && sal.basis !== "no" ? [h("dt", { text: t("why_salty") }), causeDd] : []),
       fromTest ? null : h("div", null, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.step = 2; f.salt = "card"; f.advice = null; route(); setTimeout(() => { const el = $("#f-soil"); if (el) el.focus(); }, 50); } }, t("add_soil_test")))));
 
+    const ym = res.yield_model || {}, cy = cur.yield || {};
+    if (cy.source === "model") {
+      const pctVs = Math.round((cy.factor - 1) * 100);
+      const cropErr = (ym.by_crop || {})[cur.id === "csr_rice" ? "rice" : cur.id];
+      v.append(h("section", { class: "card mlcard", style: "margin-top:14px", "aria-labelledby": "ml-h" },
+        h("h2", { id: "ml-h", text: t("model_forecast") }),
+        h("div", { class: "ml-row" },
+          h("div", { class: "ml-stat" }, h("span", { class: "num ml-big", text: cy.q_acre_no_salt.toFixed(1) }), h("span", { text: t("q_acre") }), h("small", { text: t("normal_land") })),
+          h("div", { class: "ml-stat" }, h("span", { class: "num ml-big" + (cur.yield_kept_pct < 70 ? " bad" : ""), text: (cy.q_acre_no_salt * cur.yield_kept_pct / 100).toFixed(1) }), h("span", { text: t("q_acre") }), h("small", { text: t("at_your_salt") }))),
+        h("dl", { class: "kv" },
+          h("dt", { text: t("vs_state") }), h("dd", { class: "num", text: (pctVs >= 0 ? "+" : "−") + Math.abs(pctVs) + "%" }),
+          cropErr ? [h("dt", { text: t("model_error") }), h("dd", { class: "num", text: "±" + Math.round(cropErr.median_err_pct) + "%" })] : [],
+          ym.rows_train ? [h("dt", { text: t("model_data") }), h("dd", { class: "num", text: (ym.rows_train + ym.rows_test).toLocaleString("en-IN") })] : [])));
+    }
+
     const vsSalt = res.crops.filter((c) => c.in_season || c.is_current).sort((a, b) => b.yield_kept_pct - a.yield_kept_pct || b.salt_half - a.salt_half);
+    const keptAt = (c, ece) => Math.round(Math.max(0, Math.min(100, 100 - c.yield.slope * Math.max(0, ece - c.yield.salt_limit))));
+    const rowEls = vsSalt.map((c) => {
+      const fill = h("span", { class: "sb-fill " + (c.yield_kept_pct >= 80 ? "g" : c.yield_kept_pct >= 50 ? "a" : "r"), style: "width:" + Math.max(2, c.yield_kept_pct) + "%" });
+      const val = h("div", { class: "sb-val num", text: c.yield_kept_pct + "%" });
+      const harv = h("span", { class: "num", text: (c.yield.q_acre_no_salt * c.yield_kept_pct / 100).toFixed(1) + " " + t("q_acre") });
+      const li = h("li", { class: c.is_current ? "now" : null },
+        h("button", { type: "button", class: "sb-btn", "aria-label": cropName(c.id), onclick: () => { pick.value = c.id; pick.dispatchEvent(new Event("change")); pick.scrollIntoView({ behavior: "smooth", block: "center" }); } },
+          h("div", { class: "sb-name" }, h("b", { text: cropName(c.id) }), c.is_current ? h("span", { class: "sb-tag", text: t("now") }) : null),
+          h("div", { class: "sb-track" }, fill), val,
+          h("div", { class: "sb-lim" }, harv, " · " + t("half_lost_at") + ": " + c.salt_half + " dS/m")));
+      return { c, li, fill, val, harv };
+    });
+    const sliderVal = h("output", { class: "num", for: "salt-try", text: sal.ece.toFixed(1) + " dS/m" });
+    const slider = h("input", { id: "salt-try", type: "range", min: "0", max: "20", step: "0.5", value: String(Math.min(20, Math.round(sal.ece * 2) / 2)) });
+    slider.addEventListener("input", () => {
+      const e = Number(slider.value);
+      sliderVal.textContent = e.toFixed(1) + " dS/m · " + t("sal_c" + saltClass(e));
+      for (const r of rowEls) {
+        const k = keptAt(r.c, e);
+        r.fill.style.width = Math.max(2, k) + "%";
+        r.fill.className = "sb-fill " + (k >= 80 ? "g" : k >= 50 ? "a" : "r");
+        r.val.textContent = k + "%";
+        r.harv.textContent = (r.c.yield.q_acre_no_salt * k / 100).toFixed(1) + " " + t("q_acre");
+      }
+    });
     v.append(h("section", { class: "card", style: "margin-top:14px", "aria-labelledby": "vs-h" },
       h("h2", { id: "vs-h", text: t("crops_vs_salt") }),
-      h("ul", { class: "saltbars" }, vsSalt.map((c) => h("li", { class: c.is_current ? "now" : null },
-        h("div", { class: "sb-name" }, h("b", { text: cropName(c.id) }), c.is_current ? h("span", { class: "sb-tag", text: t("now") }) : null),
-        h("div", { class: "sb-track" }, h("span", { class: "sb-fill " + (c.yield_kept_pct >= 80 ? "g" : c.yield_kept_pct >= 50 ? "a" : "r"), style: "width:" + Math.max(2, c.yield_kept_pct) + "%" })),
-        h("div", { class: "sb-val num", text: c.yield_kept_pct + "%" }),
-        h("div", { class: "sb-lim", text: t("half_lost_at") + ": " + c.salt_half + " dS/m" }))))));
+      h("div", { class: "salt-try" }, h("label", { for: "salt-try", text: t("try_salt") }), sliderVal, slider),
+      h("ul", { class: "saltbars" }, rowEls.map((r) => r.li))));
 
     if (best.label === "RISKY" || (p.p50 !== null && p.p50 < 0)) v.append(h("div", { class: "disc", style: "margin-bottom:12px", role: "alert", text: t("all_risky") }));
     v.append(h("div", { class: "best", style: "margin-top:14px" },
@@ -622,7 +798,6 @@
     }
     v.append(h("div", { class: "card", style: "margin-top:14px" },
       h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.showMore = !f.showMore; more.hidden = !f.showMore; } }, t("other_options")), more));
-    const pick = h("select", { id: "f-pick" }, h("option", { value: "" }, t("choose_crop")), res.crops.map((c) => h("option", { value: c.id }, cropName(c.id))));
     const pickOut = h("div");
     pick.addEventListener("change", async () => {
       const c = res.crops.find((x) => x.id === pick.value);
@@ -636,14 +811,15 @@
       say.addEventListener("click", () => speak(sentence, say));
       pickOut.append(h("div", { class: "alt", style: "border-top:0" }, h("div", null,
         h("div", { class: "nm", text: cropName(c.id) + (c.in_season ? "" : " · " + t(f.season === "kharif" ? "rabi" : "kharif")) }),
-        h("div", { class: "num", text: p2.p50 === null ? t("no_profit_data") : inr(p2.p10) + " " + t("to") + " " + inr(p2.p90) + " " + t("per_acre") })),
+        h("div", { class: "num", text: p2.p50 === null ? t("no_profit_data") : inr(p2.p10) + " " + t("to") + " " + inr(p2.p90) + " " + t("per_acre") }),
+        h("div", { class: "num note", text: t("harvest") + ": " + (c.yield.q_acre_no_salt * c.yield_kept_pct / 100).toFixed(1) + " " + t("q_acre") + " · " + c.yield_kept_pct + "%" })),
         h("span", { class: "lbl " + c.label, text: t(c.label) })), h("div", { class: "why" }, ul), h("div", { class: "rowacts" }, say));
       const tr = await translateList(lines); ul.replaceChildren(...tr.map((x) => h("li", { text: x })));
     });
     v.append(h("div", { class: "card stack", style: "margin-top:14px" }, h("label", { for: "f-pick", text: t("check_crop") }), pick, pickOut));
     v.append(h("div", { class: "rowacts" },
       h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
-      h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; f.advice = null; route(); } }, t("start_again"))));
+      h("button", { class: "btn btn-o", type: "button", onclick: () => { Object.assign(f, { step: 1, district: null, crop: null, season: null, salt: null, soil_ec: null, asked: null, chat: null, langSet: false, advice: null }); route(); } }, t("start_again"))));
     // Prepare the spoken version in the background so "Listen" plays at once.
     const key = S.lang + "|" + sentence;
     if (!S.f.audioCache[key]) setTimeout(() => { if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {}); }, 1200);

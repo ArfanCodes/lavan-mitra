@@ -11,7 +11,7 @@ import httpx
 ROOT = Path(__file__).resolve().parent.parent
 env = dict(l.strip().split("=", 1) for l in (ROOT / ".env").read_text().splitlines() if "=" in l and not l.startswith("#"))
 KEY = env["SARVAM_API_KEY"]
-LANGS = {"te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "gu": "gu-IN", "hi": "hi-IN"}
+LANGS = {"te": "te-IN", "ta": "ta-IN", "bn": "bn-IN", "gu": "gu-IN", "hi": "hi-IN", "mr": "mr-IN", "kn": "kn-IN", "ml": "ml-IN", "pa": "pa-IN", "od": "od-IN"}
 CACHE = ROOT / "data" / "i18n_cache.json"
 
 EN = {
@@ -80,6 +80,19 @@ EN = {
     "basis_unsure": "Usual salt on salty land in this district. Your field may have less salt.",
     "basis_no": "No salt signs seen, so the soil is taken as low salt.",
     "salt_no_problem": "Salt is not a problem for your current crop on this land.", "other_choice": "Another crop you could grow",
+    "ask_start": "Tap the green button and tell me your village, what you grow, the season, and if you see salt on your land.",
+    "ask_district": "Which village or district is your land in?",
+    "ask_crop": "Which crop do you grow now? Rice, cotton, jowar, wheat or mustard?",
+    "ask_season": "Is this for the monsoon season or the winter season?",
+    "ask_salt": "Do you see white salt crust, crops dying in patches, or salty water on your land? Or do you have a Soil Health Card?",
+    "ask_soil": "What is the EC value written on your Soil Health Card?",
+    "not_covered": "We cover coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. Which of these districts is nearest to your land?",
+    "all_set": "Thank you. I have everything I need. Here is your advice.",
+    "did_not_hear": "I could not hear that. Please speak again.",
+    "tap_to_talk": "Tap to talk", "speaking": "Speaking", "your_details": "Your details", "show_advice": "Show advice", "choose_by_hand": "Choose by hand",
+    "model_forecast": "Expected harvest in your district", "q_acre": "quintal per acre", "normal_land": "on land without salt",
+    "at_your_salt": "at your salt level", "vs_state": "Compared with the state average", "model_error": "Usual model error",
+    "model_data": "Past harvest records used", "try_salt": "Try another salt level", "harvest": "Harvest",
 }
 
 
@@ -109,10 +122,16 @@ def main():
             print(lang, "done")
             CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
     OVERRIDES = {"ta": {"basis_no": "உப்பு அறிகுறிகள் எதுவும் தெரியவில்லை. மண்ணில் உப்பு குறைவு என்று எடுத்துக்கொள்ளப்பட்டது.", "SAFE": "பாதுகாப்பானது", "RISKY": "ஆபத்தானது", "OKAY": "பரவாயில்லை", "sal_c4": "மிக அதிக உப்புத்தன்மை"},
-                 "te": {"basis_no": "ఉప్పు గుర్తులు కనిపించలేదు. నేలలో ఉప్పు తక్కువగా ఉందని తీసుకున్నాం.", "sal_c0": "ఉప్పు లేదు", "sal_c1": "కొద్దిగా ఉప్పు", "sal_c2": "మధ్యస్థ ఉప్పు", "sal_c3": "ఎక్కువ ఉప్పు", "sal_c4": "చాలా ఎక్కువ ఉప్పు"},
+                 "te": {"crop_rice": "వరి", "basis_no": "ఉప్పు గుర్తులు కనిపించలేదు. నేలలో ఉప్పు తక్కువగా ఉందని తీసుకున్నాం.", "sal_c0": "ఉప్పు లేదు", "sal_c1": "కొద్దిగా ఉప్పు", "sal_c2": "మధ్యస్థ ఉప్పు", "sal_c3": "ఎక్కువ ఉప్పు", "sal_c4": "చాలా ఎక్కువ ఉప్పు"},
                  "bn": {"basis_no": "লবণের কোনও চিহ্ন দেখা যায়নি। মাটিতে লবণ কম ধরা হয়েছে।", "sal_c0": "লবণাক্ত নয়", "sal_c1": "সামান্য লবণাক্ত", "sal_c2": "মাঝারি লবণাক্ত", "sal_c3": "বেশি লবণাক্ত", "sal_c4": "অত্যন্ত লবণাক্ত", "salt_in_soil": "আপনার মাটিতে লবণ", "crop_at_salt": "এই লবণে আপনার বর্তমান ফসল"},
                  "gu": {"basis_no": "મીઠાના કોઈ ચિહ્નો દેખાયા નથી. જમીનમાં મીઠું ઓછું ગણવામાં આવ્યું છે.", "sal_c3": "વધુ ખારું", "sal_c4": "અતિ ખારું"},
                  "hi": {"basis_no": "नमक के कोई निशान नहीं दिखे। मिट्टी में नमक कम माना गया है।", "sal_c3": "तेज़ नमकीन", "sal_c4": "अत्यधिक नमकीन"}}
+    OVERRIDES.update({"kn": {"salt_no": "ಉಪ್ಪು ಇಲ್ಲ"}, "pa": {"salt_no": "ਲੂਣ ਨਹੀਂ"},
+                      "ml": {"salt_no": "ഉപ്പില്ല", "basis_no": "ഉപ്പിന്റെ അടയാളങ്ങൾ കണ്ടില്ല, അതിനാൽ മണ്ണിൽ ഉപ്പ് കുറവാണെന്ന് കണക്കാക്കുന്നു."},
+                      "od": {"basis_no": "ଲୁଣର କୌଣସି ଚିହ୍ନ ଦେଖାଯାଇନାହିଁ, ତେଣୁ ମାଟିରେ ଲୁଣ କମ୍ ବୋଲି ଧରାଯାଏ।"}})
+    for k, v in out.get("od", {}).items():  # Odia output sometimes ends with a pipe instead of the danda
+        if v.rstrip().endswith(" |"):
+            out["od"][k] = v.rstrip()[:-2] + "।"
     for lang, kv in OVERRIDES.items():
         out[lang].update(kv)
     for lang in out:  # answer buttons read as short labels, not sentences

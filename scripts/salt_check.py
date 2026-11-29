@@ -11,7 +11,8 @@ def flat(x, n=400):
 
 
 def run(pg, answer, soil=None):
-    pg.goto(U + "/#advice"); pg.reload(wait_until="networkidle"); pg.click("button.lang[lang=en]")
+    pg.goto(U + "/#advice"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle")
+    pg.click(".vbox .lb-form .rowacts .btn-o")
     pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
     pg.click(".cropb[data-id=rice]")
     pg.click(".lb-form .rowacts .btn-p"); print("  error with no salt answer:", pg.inner_text(".lb-form .err"))
@@ -20,9 +21,7 @@ def run(pg, answer, soil=None):
         print("  soil box shown:", pg.is_visible("#f-soil"))
         pg.click(".lb-form .rowacts .btn-p"); print("  error with empty card value:", pg.inner_text(".lb-form .err"))
         pg.fill("#f-soil", soil)
-    pg.click(".lb-form .rowacts .btn-p"); pg.wait_for_selector(".kv")
-    print("  confirm:", flat(pg.inner_text(".kv")))
-    pg.click(".rowacts .btn-p >> nth=0"); pg.wait_for_selector(".best .crop", timeout=20000)
+    pg.click(".lb-form .rowacts .btn-p"); pg.wait_for_selector(".best .crop", timeout=20000)
     print("  salt card:", flat(pg.inner_text(".saltcard"), 300))
     print("  best heading:", pg.inner_text(".best .top"), "|", pg.inner_text(".best .crop"))
     print("  page wider than screen:", pg.evaluate("document.documentElement.scrollWidth > window.innerWidth"))
