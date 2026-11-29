@@ -600,7 +600,7 @@
     Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
     const panel = h("div", { class: "lb-form" });
 
-    function row(k, label, val) { return [h("dt", { text: label }), h("dd", { class: (val ? "" : "miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })]; }
+    function row(k, label, val) { return h("div", { class: "vd" }, h("div", { class: "vd-l", text: label }), h("div", { class: "vd-v" + (val ? "" : " miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })); }
     function actionChips() {
       const chip = (ic, key, fn) => h("button", { type: "button", class: "act", onclick: fn }, icon(ic, "#1B6B34", 26), h("span", { text: t(key) }));
       const start = (task) => () => { halt(); f.task = task; fails = 0; noHear = 0; proceed(null, null, session); };
@@ -619,23 +619,24 @@
       if (!f.task) {
         kids.push(h("div", { class: "lb-head" }, h("h2", { text: t("how_help") }), f.chat.length > 1 ? restart : null), actionChips());
       } else if (f.task === "advice") {
-        const saltTxt = f.salt ? (f.salt === "card" ? t("salt_card") + (f.soil_ec != null ? " · EC " + f.soil_ec : "") : t("salt_" + f.salt)) : "";
+        const saltTxt = f.salt ? t("salt_" + f.salt) : "";
         const go = h("button", { class: "btn btn-p btn-lg", type: "button", disabled: !!missingField(f), onclick: () => showAdvice() }, t("show_advice"));
         const cardBtn = h("button", { class: "btn btn-o card-up", type: "button", onclick: () => pickFile(onCard) }, icon("camera", "#1B6B34", 20), t("upload_card"));
         const byHand = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.step = 2; if (location.hash === "#advice") route(); else location.hash = "#advice"; } }, t("choose_by_hand"));
         kids.push(h("div", { class: "lb-head" }, h("h2", { text: t("your_details") }), restart),
-          h("dl", { class: "vdetails" }, row("district", t("district"), where), row("crop", t("grows_now"), f.crop ? cropName(f.crop) : ""),
-            row("season", t("season"), f.season ? t(f.season) : ""), row("salt", t("salt_q_short"), saltTxt)),
-          f.card ? soilTable(f.card) : null, h("div", { class: "rowacts" }, go, cardBtn, byHand));
+          h("div", { class: "vdetails" }, row("district", t("district"), where), row("crop", t("grows_now"), f.crop ? cropName(f.crop) : ""),
+            row("season", t("season"), f.season ? t(f.season) : ""), row("salt", t("salt_q_short"), saltTxt),
+            f.salt === "card" && f.soil_ec != null ? row("soil", t("soil_card_value"), "EC " + f.soil_ec + " dS/m") : null),
+          f.card ? soilTable(f.card) : null, h("div", { class: "vb-acts" }, go, cardBtn, byHand));
       } else {
         const cancel = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.task = f.returnTo || null; f.returnTo = null; f.asked = null; route(); } }, t("back"));
         kids.push(h("div", { class: "lb-head" }, h("h2", { text: t(f.task === "soil" ? "req_title" : "ask_title") }), cancel),
-          h("dl", { class: "vdetails" }, row("district", t("district"), where),
+          h("div", { class: "vdetails" }, row("district", t("district"), where),
             f.task === "soil" ? row("place", t("village"), f.place || "") : row("question", t("your_question"), f.question ? (f.question.length > 90 ? f.question.slice(0, 90) + "…" : f.question) : ""),
             row("phone", t("phone"), f.phone ? f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + (f.phoneOk ? " ✓" : "") : ""),
             row("consent", t("consent_short"), f.consent ? t("agreed") : "")));
       }
-      panel.replaceChildren(...kids);
+      panel.replaceChildren(...kids.filter(Boolean));   // never print "null" for an empty slot
       fresh = [];
       setMode(mode);
     }
@@ -1163,6 +1164,9 @@
     const makePdf = async () => (pdfCache = pdfCache || await advicePdf(pdfData(res, best, cur, list, f, seedDd.textContent, buyerDd.textContent)));
     const saveBlob = (blob) => { const u = URL.createObjectURL(blob); const a = h("a", { href: u, download: "lavan-mitra-advice.pdf" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
     const pdfBtn = Lt("button", "download_pdf", { class: "btn btn-o", type: "button" });
+    const topPdf = h("button", { class: "btn btn-o btn-s top-pdf", type: "button" }, icon("doc", "#1B6B34", 18), Lt("span", "download_pdf"));
+    topPdf.addEventListener("click", async () => { topPdf.disabled = true; try { saveBlob(await makePdf()); } catch (e) { toast(t("error_generic")); } topPdf.disabled = false; });
+    const head = v.querySelector(".secHead"); if (head) head.append(topPdf);
     pdfBtn.addEventListener("click", async () => { pdfBtn.disabled = true; try { saveBlob(await makePdf()); } catch (e) { toast(t("error_generic")); } pdfBtn.disabled = false; });
     const shareBtn = Lt("button", "share", { class: "btn btn-o", type: "button" });
     shareBtn.addEventListener("click", async () => {
@@ -1644,7 +1648,9 @@
   ROUTES.desk = async (v) => {
     needUser(["officer", "planner", "nutrition", "admin"]);
     if (!desk.district_id) desk.district_id = S.user.district_id || "krishna";
-    v.append(h("div", { class: "secHead" }, h("h1", { text: "Analysis desk" }), h("span", { class: "note", text: "1,000 simulated seasons per crop" })));
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Analysis desk" })));
+    const dsum = h("div", { class: "dsum" });
+    v.append(dsum);
     const left = h("div", { class: "panel" }, h("h3", { text: "Land and what-if" }));
     const right = h("div", { class: "stack", style: "min-width:0" });
     v.append(h("div", { class: "grid2 wide-left" }, left, right));
@@ -1697,6 +1703,53 @@
     const satEl = h("div", { class: "satmap", role: "region", "aria-label": "District from satellite" });
     const satPanel = h("div", { class: "panel" }, h("h3", { text: "District from satellite" }), h("div", { class: "in" }, satEl));
     right.append(salBox, satPanel, chartBox, tableBox, detail);
+    wiBox.id = "what-if"; satPanel.id = "desk-sat";
+    function drawSummary(res) {
+      const d = districtById(desk.district_id), sal = res.salinity, cur = res.crops.find((c) => c.is_current);
+      const shown = res.crops.filter((c) => c.in_season);
+      const top = shown.filter((c) => c.label !== "NO_DATA").slice(0, 4);
+      const priced = shown.filter((c) => c.profit_acre.loss_prob !== null);
+      const lowRisk = priced.slice().sort((a1, b1) => a1.profit_acre.loss_prob - b1.profit_acre.loss_prob)[0];
+      const protein = shown.slice().sort((a1, b1) => (b1.nutrition.protein || 0) - (a1.nutrition.protein || 0))[0];
+      const cls = window.I18N.en["sal_c" + saltClass(sal.ece)];
+      const fact = (label, value, note) => h("div", { class: "dfact" }, h("span", { class: "dl", text: label }), h("b", { text: value }), note ? h("span", { class: "dn", text: note }) : null);
+      const pct = (x) => (x === null || x === undefined ? "–" : Math.round(x * 100) + "%");
+      const recRows = top.map((c) => h("li", { class: "drec" },
+        h("div", { class: "drec-main" }, h("b", { text: c.name }),
+          h("div", { class: "drec-meta" }, h("span", { class: "num", text: inr(c.profit_acre.p50) + " typical/acre" }), h("span", { text: "keeps " + c.yield_kept_pct + "% at this salt" }),
+            h("span", { text: "water met " + c.water_ok_pct + "%" }), h("span", { text: "loss chance " + pct(c.profit_acre.loss_prob) }))),
+        h("span", { class: "lbl " + c.label, text: c.label }),
+        h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { desk.selected = c.id; showDetail(res, c); detail.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "Details")));
+      const insight = (title, name, note) => h("div", { class: "dins" }, h("span", { class: "dl", text: title }), h("b", { text: name }), h("span", { class: "dn", text: note }));
+      const steps = [];
+      if (sal.confidence !== "high") steps.push(["Collect soil tests in " + d.name.split(" (")[0] + ". The salinity used here is a " + sal.confidence + "-confidence " + (sal.source === "soil test" ? "soil test conversion" : "district estimate") + ".", "#fieldwork", "Field visits"]);
+      if (cur && (cur.label === "RISKY" || cur.yield_kept_pct < 70) && top[0] && top[0].id !== cur.id) steps.push(["Farmers growing " + cur.name.toLowerCase() + " keep " + cur.yield_kept_pct + "% of the harvest at this salt. Discuss " + top[0].name + " with them.", "#inbox", "Questions"]);
+      steps.push(["Publish a district notice so farmers hear the advice in their language.", "#tools", "Notices"]);
+      const goTo = (id) => () => { const el = document.getElementById(id) || document.querySelector(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+      dsum.replaceChildren(
+        h("div", { class: "dsum-head" }, h("h2", { text: d.name + ", " + d.state }), h("span", { class: "note", text: (desk.season === "kharif" ? "Kharif" : "Rabi") + " · 1,000 simulated seasons per crop" })),
+        h("div", { class: "dfacts" },
+          fact("Soil salinity used", sal.ece + " dS/m", cls + " · " + sal.confidence + " confidence"),
+          fact("Season", desk.season === "kharif" ? "Kharif" : "Rabi", "rain " + (desk.rain_change_pct ? (desk.rain_change_pct > 0 ? "+" : "") + desk.rain_change_pct + "% what-if" : "as normal")),
+          fact("Water", sal.water_source === "canal" ? "Canal" : sal.water_source === "borewell" ? "Borewell" : "Rain only", desk.water_ec ? "water EC " + desk.water_ec + " dS/m" : "district default"),
+          fact("Crops compared", String(shown.length), "in season")),
+        h("div", { class: "dsum-grid" },
+          h("section", { class: "panel" }, h("h3", { text: "Recommended crops" }), h("ul", { class: "drecs" }, recRows)),
+          h("section", { class: "panel" }, h("h3", { text: "Key insights" }), h("div", { class: "in dinsights" },
+            top[0] ? insight("Best choice", top[0].name, inr(top[0].profit_acre.p10) + " to " + inr(top[0].profit_acre.p90) + " per acre" + (top[0].profit_acre.better_than_now !== null ? "; better than " + (cur ? cur.name.toLowerCase() : "now") + " in " + top[0].profit_acre.better_than_now + " of 10 seasons" : "")) : null,
+            lowRisk ? insight("Lowest risk", lowRisk.name, "loses money in " + pct(lowRisk.profit_acre.loss_prob) + " of seasons") : null,
+            protein && protein.nutrition.protein ? insight("Most protein", protein.name, "yearly protein need of " + protein.nutrition.protein + " people per acre") : null,
+            cur ? insight("Grown now", cur.name, cur.label + " · keeps " + cur.yield_kept_pct + "% at this salt") : null))),
+        h("div", { class: "dsum-grid3" },
+          h("section", { class: "panel" }, h("h3", { text: "Soil condition" }), h("div", { class: "in" }, saltMeter(sal.ece),
+            h("p", { class: "dn", text: cls + ". " + (cur ? (sal.ece <= cur.salt_limit ? "Within the limit of " + cur.name.toLowerCase() + " (" + cur.salt_limit + " dS/m)." : "Above the limit of " + cur.name.toLowerCase() + " (" + cur.salt_limit + " dS/m).") : "") + " Source: " + sal.source + "." }))),
+          h("section", { class: "panel" }, h("h3", { text: "Next steps" }), h("ol", { class: "dsteps" }, steps.map(([txt, href, lab]) => h("li", null, h("span", { text: txt }), " ", h("a", { href, text: lab }))))),
+          h("section", { class: "panel" }, h("h3", { text: "Tools" }), h("div", { class: "in dtools" },
+            h("button", { class: "btn btn-o", type: "button", onclick: goTo("what-if") }, "What-if simulator"),
+            h("button", { class: "btn btn-o", type: "button", onclick: goTo("[data-mix]") }, "Crop mix check"),
+            h("button", { class: "btn btn-o", type: "button", onclick: goTo("plan-panel") }, "Multi-year plan"),
+            h("button", { class: "btn btn-o", type: "button", onclick: goTo("desk-sat") }, "Satellite view")))));
+    }
     let deskMap = null, deskMarker = null;
     async function showSat() {
       const d = districtById(desk.district_id);
@@ -1721,6 +1774,7 @@
       const sal = res.salinity;
       salBox.replaceChildren(h("b", { text: "Soil salinity used: " + sal.ece + " dS/m ± " + sal.sd }), " · " + sal.source + " · confidence " + sal.confidence + (sal.notes.length ? " · " + sal.notes.join(" ") : ""));
       const shown = res.crops.filter((c) => c.in_season);
+      drawSummary(res);
       chartBox.replaceChildren(rangeChart(shown));
       const tb = h("tbody");
       for (const c of shown) {
@@ -1794,7 +1848,7 @@
         h("div", { class: "form two" }, h("div", null, h("label", { for: "mix-a", text: "First crop" }), a), h("div", null, h("label", { for: "mix-b", text: "Second crop" }), b)),
         h("div", null, h("div", { class: "note", text: "Share of first crop" }), h("div", { class: "slider" }, share, shareOut)), out,
         h("div", { class: "note", text: "The same 1,000 seasons are used for each option, so the comparison is fair." }))));
-      detail.append(h("div", { class: "panel" }, h("h3", null, h("span", { text: "Multi-year crop plan" }), years), h("div", { class: "in stack" }, plan,
+      detail.append(h("div", { class: "panel", id: "plan-panel" }, h("h3", null, h("span", { text: "Multi-year crop plan" }), years), h("div", { class: "in stack" }, plan,
         h("div", { class: "note", text: "Soil salinity is kept at today's level. Year-to-year salt change is not modelled because the data is not strong enough." }))));
       mix(); planRun();
     }
