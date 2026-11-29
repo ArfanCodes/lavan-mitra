@@ -115,6 +115,77 @@ CREATE TABLE IF NOT EXISTS soil_tests (
     updated_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_soil_district ON soil_tests(district_id, status);
+-- Market intelligence keeps source observations, derived forecasts and source
+-- configuration separate. No fixture price data is seeded in production.
+CREATE TABLE IF NOT EXISTS market_sources (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    base_url TEXT,
+    status TEXT NOT NULL DEFAULT 'unconfigured' CHECK (status IN ('unconfigured','healthy','failed','disabled')),
+    last_success_at REAL,
+    last_error TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS commodity_mappings (
+    id INTEGER PRIMARY KEY,
+    crop_id TEXT NOT NULL,
+    variety TEXT NOT NULL DEFAULT '',
+    grade TEXT NOT NULL DEFAULT '',
+    source_id INTEGER NOT NULL REFERENCES market_sources(id),
+    source_commodity_id TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at REAL NOT NULL,
+    UNIQUE(source_id, source_commodity_id, variety, grade)
+);
+CREATE TABLE IF NOT EXISTS market_prices (
+    id INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES market_sources(id),
+    source_record_id TEXT,
+    commodity_id TEXT NOT NULL,
+    variety TEXT NOT NULL DEFAULT '',
+    grade TEXT NOT NULL DEFAULT '',
+    market_id TEXT NOT NULL,
+    country_code TEXT NOT NULL DEFAULT 'IN',
+    currency TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    price_type TEXT NOT NULL CHECK (price_type IN ('minimum','maximum','modal','benchmark')),
+    minimum_price REAL,
+    maximum_price REAL,
+    modal_price REAL NOT NULL,
+    arrivals_qty REAL,
+    observation_date TEXT NOT NULL,
+    publication_date TEXT NOT NULL,
+    verification_status TEXT NOT NULL DEFAULT 'verified' CHECK (verification_status IN ('pending','verified','rejected')),
+    created_at REAL NOT NULL,
+    UNIQUE(source_id, source_record_id)
+);
+CREATE INDEX IF NOT EXISTS idx_market_prices_lookup ON market_prices(commodity_id, market_id, observation_date);
+CREATE TABLE IF NOT EXISTS market_forecasts (
+    id INTEGER PRIMARY KEY,
+    commodity_id TEXT NOT NULL,
+    market_id TEXT NOT NULL,
+    horizon_days INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    generated_at REAL NOT NULL,
+    latest_data_date TEXT NOT NULL,
+    forecast_json TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('available','insufficient_data','failed')),
+    UNIQUE(commodity_id, market_id, horizon_days, generated_at)
+);
+CREATE TABLE IF NOT EXISTS market_alerts (
+    id INTEGER PRIMARY KEY,
+    commodity_id TEXT NOT NULL,
+    market_id TEXT NOT NULL,
+    level TEXT NOT NULL CHECK (level IN ('watch','warning','critical')),
+    kind TEXT NOT NULL CHECK (kind IN ('observed_decline','forecast_risk')),
+    evidence_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed','dismissed')),
+    created_at REAL NOT NULL,
+    reviewed_by INTEGER REFERENCES users(id),
+    reviewed_at REAL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,

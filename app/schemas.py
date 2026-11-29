@@ -187,6 +187,60 @@ class ActiveRequest(BaseModel):
     active: bool
 
 
+class MarketPriceIngest(BaseModel):
+    source_id: int = Field(..., gt=0)
+    source_record_id: str = Field(..., min_length=1, max_length=120)
+    commodity_id: CropId
+    variety: str = Field("", max_length=100)
+    grade: str = Field("", max_length=100)
+    market_id: str = Field(..., min_length=2, max_length=100, pattern=r"^[A-Za-z0-9 _.-]+$")
+    country_code: str = Field("IN", min_length=2, max_length=3, pattern=r"^[A-Z]+$")
+    currency: str = Field(..., min_length=3, max_length=3, pattern=r"^[A-Z]{3}$")
+    unit: str = Field(..., min_length=1, max_length=50)
+    price_type: Literal["minimum", "maximum", "modal", "benchmark"]
+    minimum_price: Optional[float] = Field(None, ge=0)
+    maximum_price: Optional[float] = Field(None, ge=0)
+    modal_price: float = Field(..., ge=0)
+    arrivals_qty: Optional[float] = Field(None, ge=0)
+    observation_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    publication_date: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @field_validator("variety", "grade", "unit")
+    @classmethod
+    def market_text(cls, v):
+        return clean_text(v)
+
+
+class MarketSourceRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    base_url: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("name", "base_url")
+    @classmethod
+    def source_text(cls, v):
+        return clean_text(v) if v else v
+
+
+class MarketFinderRequest(BaseModel):
+    commodity_id: CropId
+    quantity_q: float = Field(..., gt=0, le=100000)
+    distances_km: dict[str, float] = Field(..., min_length=1, max_length=20)
+    transport_per_km: float = Field(..., ge=0, le=100000)
+    handling_per_q: float = Field(0, ge=0, le=100000)
+    market_fee_pct: float = Field(0, ge=0, le=100)
+
+
+class StorageRequest(BaseModel):
+    quantity_q: float = Field(..., gt=0, le=100000)
+    current_price: float = Field(..., ge=0)
+    future_price: float = Field(..., ge=0)
+    storage_days: int = Field(..., ge=1, le=730)
+    storage_per_q_day: float = Field(0, ge=0)
+    finance_pct: float = Field(0, ge=0, le=100)
+    expected_loss_pct: float = Field(0, ge=0, lt=100)
+    selling_cost: float = Field(0, ge=0)
+
+
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=600)
     language: Lang

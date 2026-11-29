@@ -44,3 +44,20 @@ Argon2id password hashes; server-side sessions in `__Host-` HttpOnly, Secure, Sa
 signed-in change; account lockout after 5 failed logins; per-IP rate limits; officers see only their own district;
 phone numbers encrypted (Fernet) and masked, full number shown only on request and logged; audit log; strict CSP and
 security headers; request size limits; parameterised SQL; API keys only on the server.
+
+## Global Crop Market Intelligence
+
+The Farmer Portal includes **Market intelligence** for verified, published crop prices, transparent trend forecasts,
+historical-downside monitoring, a sell-or-store calculator, and a limited Market Intelligence Management screen for
+administrators. The module deliberately starts with no prices: it shows an unavailable state until an administrator
+configures a permitted source and ingests verified records. It never labels periodically published records as live.
+
+Market records retain source, observation date, publication date, unit, currency, variety, grade and verification state.
+Forecasts require at least 30 dated observations and use a simple, per-crop/market linear-trend baseline with a
+chronological holdout MAE/RMSE/MAPE check; otherwise they are unavailable. This is a safe baseline, not a claim that a
+production forecast model is reliable.
+
+No external data source is pre-connected. AGMARKNET, e-NAM, OGD, World Bank and other sources may have licensing,
+authentication, coverage and update-frequency constraints; configure an approved integration server-side and retain its
+source record identifiers before publishing its observations. API credentials must not be stored in the frontend or
+committed to this repository.

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config, db, security
-from app.routes import auth, public, soil, staff, tiles, voice
+from app.routes import auth, market, public, soil, staff, tiles, voice
 
 log = logging.getLogger("saltsense")
 
@@ -126,6 +126,7 @@ async def server_error(request: Request, exc: Exception):
 app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(staff.router)
+app.include_router(market.router)
 app.include_router(voice.router)
 app.include_router(soil.router)
 app.include_router(tiles.router)

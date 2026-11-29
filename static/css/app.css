@@ -186,6 +186,11 @@ td.r,th.r{text-align:right}
 .chart svg{display:block;width:100%;height:auto}
 .chart.wide svg{min-width:600px}
 .stats3{display:grid;grid-template-columns:1fr;gap:10px}
+.market-price b{font-size:28px;color:var(--green-d)}
+.market-price span{font-weight:600;color:var(--muted)}
+.market-risk{border-left:4px solid var(--okay);padding:10px 12px;background:#FFF7EA;border-radius:6px}
+.market-risk.critical{border-color:var(--risky);background:#FFF4F1}
+.market-tools{margin-top:16px}
 .stat{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}
 .stat b{font-size:20px;display:block}
 .conf{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:20px;border:1px solid}

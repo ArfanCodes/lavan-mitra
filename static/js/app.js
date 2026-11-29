@@ -285,14 +285,14 @@
   // ------------------------------------------------------------------ chrome: menu, who, ticker
   const ROUTES = {};
   function navItems() {
-    const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
+    const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["market", "Market intelligence"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
     if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
     const staff = [["regions", "Regions"], ["desk", "Analysis"]];
     if (r === "officer" || r === "admin") staff.unshift(["inbox", "Questions"], ["fieldwork", "Soil tests"]), staff.push(["tools", "Field work"]);
     if (r === "planner" || r === "admin") staff.push(["planner", "Planner"]);
     if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
-    if (r === "admin") staff.push(["admin", "Admin"]);
+    if (r === "admin") staff.push(["marketadmin", "Market management"], ["admin", "Admin"]);
     return [["home", "nav_home"]].concat(staff);
   }
   function renderChrome() {
@@ -328,7 +328,7 @@
   }
   const navLabel = (key) => (key.startsWith("nav_") ? t(key) : key);
   const ALL_LABELS = { home: "nav_home", advice: "nav_advice", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
-    inbox: "Farmer questions", fieldwork: "Field visits and soil tests", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
+    inbox: "Farmer questions", fieldwork: "Field visits and soil tests", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", market: "Market intelligence", marketadmin: "Market management", admin: "Admin" };
   function setupDock() {
     const hover = matchMedia("(hover: hover) and (pointer: fine)").matches;
     let hideT = 0, lastY = scrollY;
@@ -2684,6 +2684,53 @@
     });
     return g;
   }
+
+  // ---------------------------------------------------------------- market intelligence
+  function money(v) { return v === null || v === undefined ? "–" : "₹" + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }); }
+  function marketCard(title, body) { return h("section", { class: "panel" }, h("h3", { text: title }), h("div", { class: "in" }, body)); }
+  ROUTES.market = async (v) => {
+    const crop = h("select", { id: "market-crop" }, ...S.meta.crops.map((c) => h("option", { value: c.id }, c.name)));
+    const mandi = h("input", { id: "market-mandi", type: "text", maxlength: 100, placeholder: "Market ID from a verified source" });
+    const horizon = h("select", null, ...[[7, "7 days"], [30, "30 days"], [90, "3 months"], [180, "6 months"]].map((x) => h("option", { value: x[0] }, x[1])));
+    const overview = h("div", { class: "note", text: "Choose a crop and a market to view verified published data." });
+    const forecast = h("div", { class: "note" }), risk = h("div", { class: "note" });
+    const mode = h("div", { class: "tabs" });
+    let advanced = false;
+    const setMode = (a) => { advanced = a; advancedBox.hidden = !a; [...mode.querySelectorAll("button")].forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === (a ? "advanced" : "simple")))); };
+    const simpleBtn = h("button", { type: "button", "data-mode": "simple", onclick: () => setMode(false) }, "Simple view");
+    const advancedBtn = h("button", { type: "button", "data-mode": "advanced", onclick: () => setMode(true) }, "Advanced analysis");
+    mode.append(simpleBtn, advancedBtn);
+    async function load() {
+      const c = crop.value, m = mandi.value.trim();
+      if (!m) { overview.textContent = "Enter a verified market identifier to analyse its published prices."; forecast.textContent = "Forecasts appear only after enough verified history is available."; risk.textContent = "Risk monitoring needs a selected market."; return; }
+      overview.textContent = forecast.textContent = risk.textContent = "Loading…";
+      try {
+        const [o, f, r] = await Promise.all([api(`/api/market/overview?commodity_id=${encodeURIComponent(c)}&market_id=${encodeURIComponent(m)}`), api(`/api/market/forecast?commodity_id=${encodeURIComponent(c)}&market_id=${encodeURIComponent(m)}&horizon_days=${horizon.value}`), api(`/api/market/risk?commodity_id=${encodeURIComponent(c)}&market_id=${encodeURIComponent(m)}`)]);
+        overview.replaceChildren(o.status === "available" ? h("div", { class: "market-price" }, h("b", { text: money(o.latest.modal_price) }), h("span", { text: ` ${o.latest.currency} / ${o.latest.unit}` }), h("div", { class: "note", text: `${o.data_label}; observed ${o.latest.observation_date}; source #${o.latest.source_id}. ${o.daily_change_pct === null ? "No previous observation." : o.daily_change_pct + "% since previous published price."}` })) : h("div", { class: "disc", text: o.reason }));
+        forecast.replaceChildren(f.status === "available" ? h("div", null, h("b", { text: `${f.confidence} confidence estimate` }), h("p", { class: "note", text: `Forecast uses ${f.method}; chronological holdout MAPE ${f.backtest.mape}%, MAE ${f.backtest.mae}. Predictions are estimates, not guaranteed prices.` }), h("p", { text: `End-horizon estimate: ${money(f.forecast[f.forecast.length - 1])}; range ${money(f.lower[f.lower.length - 1])}–${money(f.upper[f.upper.length - 1])}.` })) : h("div", { class: "disc", text: f.reason }));
+        risk.replaceChildren(r.status === "risk" ? h("div", { class: "market-risk " + r.level }, h("b", { text: r.level.toUpperCase() + ": " + r.kind }), h("p", { text: `${r.recent_change_pct}% recent movement; historical downside threshold ${r.historical_threshold_pct}%.` }), h("p", { class: "note", text: r.evidence })) : h("div", { class: "ok-box", text: r.reason || "No observed downside pattern requiring an alert." }));
+      } catch (e) { overview.textContent = forecast.textContent = risk.textContent = e.message; }
+    }
+    const reload = h("button", { class: "btn btn-p", type: "button", onclick: load }, "Analyse market");
+    const inputs = h("div", { class: "form two" }, h("div", null, h("label", { text: "Crop" }), crop), h("div", null, h("label", { text: "Market identifier" }), mandi), h("div", null, h("label", { text: "Forecast horizon" }), horizon), h("div", { class: "note", text: "Prices are shown only after a configured source publishes verified observations." }));
+    const advancedBox = h("div", { class: "grid2 market-tools" });
+    const q = h("input", { type: "number", min: "0.01", value: "10" }), cp = h("input", { type: "number", min: "0", placeholder: "Current price / quintal" }), fp = h("input", { type: "number", min: "0", placeholder: "Expected future price / quintal" }), days = h("input", { type: "number", min: "1", value: "30" }), storage = h("input", { type: "number", min: "0", value: "0" }), loss = h("input", { type: "number", min: "0", max: "99", value: "0" }), storeOut = h("div", { class: "note" });
+    const storeForm = h("form", { class: "form" }, h("div", { class: "form two" }, h("div", null, h("label", { text: "Quantity (quintals)" }), q), h("div", null, h("label", { text: "Current price" }), cp), h("div", null, h("label", { text: "Expected future price" }), fp), h("div", null, h("label", { text: "Storage days" }), days), h("div", null, h("label", { text: "Storage cost / quintal / day" }), storage), h("div", null, h("label", { text: "Expected loss (%)" }), loss)), h("button", { class: "btn btn-o", type: "submit" }, "Compare sell or store"), storeOut);
+    storeForm.addEventListener("submit", async (e) => { e.preventDefault(); try { const r = await api("/api/market/storage", { method: "POST", body: { quantity_q: Number(q.value), current_price: Number(cp.value), future_price: Number(fp.value), storage_days: Number(days.value), storage_per_q_day: Number(storage.value), finance_pct: 0, expected_loss_pct: Number(loss.value), selling_cost: 0 } }); storeOut.textContent = `Sell now: ${money(r.sell_now_net)}. Store: ${money(r.store_net)}. Difference: ${money(r.difference)}. Break-even future price: ${money(r.break_even_future_price)}. Warehouse availability is not verified.`; } catch (ex) { storeOut.textContent = ex.message; } });
+    advancedBox.append(marketCard("Sell or store advisor", storeForm), marketCard("Market data safeguards", h("div", null, h("p", { text: "Observed prices, calculated decisions and forecasts are kept separate." }), h("p", { class: "note", text: "International benchmarks and buyer availability remain unavailable unless a compatible, verified source is configured." }))));
+    v.append(h("div", { class: "secHead" }, h("div", null, h("h1", { text: "Global Crop Market Intelligence" }), h("p", { class: "note", text: "Make selling decisions using traceable published data—not promises." }))), mode, h("div", { class: "panel" }, h("h3", { text: "My crop prices" }), h("div", { class: "in" }, inputs, h("div", { class: "row" }, reload))), h("div", { class: "grid2" }, marketCard("Latest published price", overview), marketCard("Price forecast", forecast)), marketCard("Price crash early warning", risk), advancedBox);
+    setMode(false);
+  };
+
+  ROUTES.marketadmin = async (v) => {
+    needUser(["admin"]);
+    const name = h("input", { type: "text", maxlength: "100" }), url = h("input", { type: "text", maxlength: "500", placeholder: "https://… (optional)" }), out = h("div", { class: "note" }), table = h("div", { class: "tbl" });
+    const form = h("form", { class: "form two" }, h("div", null, h("label", { text: "Source name" }), name), h("div", null, h("label", { text: "Public base URL" }), url), h("button", { class: "btn btn-p", type: "submit" }, "Register source"), out);
+    async function load() { const rows = await api("/api/market/admin/sources"); table.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Source", "Status", "Last verified update", "Last error"].map((x) => h("th", { text: x })))), h("tbody", null, rows.map((r) => h("tr", null, h("td", { text: r.name }), h("td", { text: r.status }), h("td", { text: r.last_success_at ? fmtDate(r.last_success_at) : "–" }), h("td", { text: r.last_error || "–" })))))); }
+    form.addEventListener("submit", async (e) => { e.preventDefault(); try { await api("/api/market/admin/sources", { method: "POST", body: { name: name.value, base_url: url.value || null } }); name.value = url.value = ""; await load(); } catch (ex) { out.textContent = ex.message; } });
+    v.append(h("div", { class: "secHead" }, h("div", null, h("h1", { text: "Market Intelligence Management" }), h("p", { class: "note", text: "Configure permitted sources and monitor verified market operations." }))), marketCard("Data sources", form), marketCard("Source health", table), marketCard("Forecast model monitoring", h("p", { class: "note", text: "No model is marked reliable until chronological backtesting has enough source observations." })));
+    await load();
+  };
 
   // ---------------------------------------------------------------- admin
   ROUTES.admin = async (v) => {
