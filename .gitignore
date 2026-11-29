@@ -9,3 +9,4 @@ audio_cache/
 *.log
 DEMO_ACCOUNTS.local.txt
 tiles/
+salt_tiles/
