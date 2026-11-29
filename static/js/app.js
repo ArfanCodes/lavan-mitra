@@ -1204,6 +1204,7 @@
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
     if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}), ...(f.brackish ? { brackish: true } : {}), ...(f.brackish && f.water_ec != null ? { water_ec: f.water_ec } : {}) } });
     const res = f.advice; holder.remove();
+    const base = v.children.length;
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
     const best = list[0]; const cur = res.crops.find((c) => c.is_current);
     const d = districtById(f.district);
@@ -1387,6 +1388,11 @@
     v.append(h("div", { class: "rowacts" },
       h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
       h("button", { class: "btn btn-o", type: "button", onclick: () => { Object.assign(f, { step: 1, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, asked: null, chat: null, langSet: false, advice: null }); route(); } }, t("start_again"))));
+    // v28 layout: the answer first (best crop), then the salt reading and the live salt test, then the supporting cards.
+    const RANK = [[".disc", 0], [".best", 1], [".saltcard", 2], ["[aria-labelledby='vs-h']", 3], [".mlcard", 4], [".fwcard", 5], [".pondcard", 6]];
+    const rankOf = (el) => { for (const [sel, r] of RANK) if (el.matches(sel)) return r; return 7; };
+    const parts = Array.from(v.children).slice(base).map((el, i) => ({ el, i, r: rankOf(el) })).sort((a, b) => a.r - b.r || a.i - b.i);
+    parts.forEach(({ el }, i) => { el.style.marginTop = i === 0 ? "0" : "14px"; if (el.matches(".disc")) el.style.marginBottom = "0"; v.append(el); });
     // Prepare the spoken version in the background so "Listen" plays at once.
     const key = S.lang + "|" + sentence;
     if (!S.f.audioCache[key]) setTimeout(() => { if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {}); }, 1200);
