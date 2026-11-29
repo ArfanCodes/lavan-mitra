@@ -12,7 +12,7 @@ def flat(x, n=400):
 
 def run(pg, answer, soil=None):
     pg.goto(U + "/#advice"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle")
-    pg.click(".vbox .lb-form .rowacts .btn-o")
+    pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
     pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
     pg.click(".cropb[data-id=rice]")
     pg.click(".lb-form .rowacts .btn-p"); print("  error with no salt answer:", pg.inner_text(".lb-form .err"))
@@ -35,6 +35,6 @@ with sync_playwright() as p:
         for ans, soil in [("yes", None), ("no", None), ("unsure", None), ("card", "1.0")] if w == 390 else [("no", None)]:
             print(f"[{w}px] answer={ans}"); run(pg, ans, soil)
         if w == 390:
-            pg.screenshot(path=sys.argv[2] if len(sys.argv) > 2 else "salt_no.png", full_page=True)
+            pg.screenshot(path=sys.argv[2], full_page=True) if len(sys.argv) > 2 else None
     b.close()
 print("JS ERRORS:", errs or "none")

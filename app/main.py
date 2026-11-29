@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config, db, security
-from app.routes import auth, public, staff, tiles, voice
+from app.routes import auth, public, soil, staff, tiles, voice
 
 log = logging.getLogger("saltsense")
 
@@ -27,6 +27,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.go
        "form-action 'self'; object-src 'none'")
 MAX_BODY = 64 * 1024
 MAX_AUDIO_BODY = 3 * 1024 * 1024
+MAX_CARD_BODY = 9 * 1024 * 1024  # Soil Health Card photos and PDFs
 
 
 class BodyLimit:
@@ -38,7 +39,9 @@ class BodyLimit:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        limit = MAX_AUDIO_BODY if scope["path"].startswith("/api/voice/stt") else MAX_BODY
+        path = scope["path"]
+        limit = (MAX_AUDIO_BODY if path.startswith("/api/voice/stt") else
+                 MAX_CARD_BODY if path in ("/api/soil/read-card", "/api/officer/soil/read-card") else MAX_BODY)
         headers = dict(scope.get("headers") or [])
         cl = headers.get(b"content-length")
         if cl is not None and cl.isdigit() and int(cl) > limit:
@@ -124,6 +127,7 @@ app.include_router(public.router)
 app.include_router(auth.router)
 app.include_router(staff.router)
 app.include_router(voice.router)
+app.include_router(soil.router)
 app.include_router(tiles.router)
 
 

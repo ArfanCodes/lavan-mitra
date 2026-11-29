@@ -106,7 +106,7 @@ class LookupRequest(BaseModel):
     @classmethod
     def ref_ok(cls, v: str) -> str:
         v = v.strip().upper()
-        if not re.fullmatch(r"SS-[A-Z2-9]{6}", v):
+        if not re.fullmatch(r"S[ST]-[A-Z2-9]{6}", v):
             raise ValueError("Reference looks like SS-ABC234.")
         return v
 
@@ -216,6 +216,56 @@ class UnderstandRequest(BaseModel):
     transcript: str = Field(..., min_length=1, max_length=1000)
     language: Lang = "en"
     asked: Optional[Literal["district", "crop", "season", "salt", "soil"]] = None
+
+    @field_validator("transcript")
+    @classmethod
+    def ok(cls, v):
+        return clean_text(v)
+
+
+class SoilRequest(BaseModel):
+    district_id: DistrictId
+    phone: str = Field(..., min_length=10, max_length=16)
+    language: Lang = "en"
+    village: Optional[str] = Field(None, max_length=80)
+    crop: Optional[CropId] = None
+    season: Optional[Season] = None
+    salt_signs: Optional[Literal["yes", "no", "unsure", "card"]] = None
+    consent: bool
+
+    @field_validator("phone")
+    @classmethod
+    def phone_ok(cls, v: str) -> str:
+        v = re.sub(r"[\s-]", "", v)
+        m = PHONE_RE.match(v)
+        if not m:
+            raise ValueError("Enter a 10-digit Indian mobile number.")
+        return m.group(1)
+
+    @field_validator("village")
+    @classmethod
+    def village_ok(cls, v):
+        return clean_text(v) if v else v
+
+
+class SoilStage(BaseModel):
+    status: Literal["requested", "visit_scheduled", "sample_collected", "closed"]
+    visit_date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class SoilResults(BaseModel):
+    values: dict
+    source: Literal["typed", "voice", "card"] = "typed"
+    note: Optional[str] = Field(None, max_length=1500)
+
+    @field_validator("note")
+    @classmethod
+    def note_ok(cls, v):
+        return clean_text(v) if v else v
+
+
+class SpokenValues(BaseModel):
+    transcript: str = Field(..., min_length=1, max_length=1500)
 
     @field_validator("transcript")
     @classmethod

@@ -455,3 +455,31 @@ main{flex:1 0 auto;width:100%}
 .orb2.live::after{animation:orbring 1.6s ease-out infinite}
 @keyframes orbring{0%{inset:-2px;border-color:rgba(47,191,159,.5)}100%{inset:-28px;border-color:rgba(47,191,159,0)}}
 @media (prefers-reduced-motion:reduce){.orb2.live::after{animation:none}}
+
+/* v18: soil tests */
+.soilvals{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0 0}
+.soilvals dt{font-size:13px;color:var(--muted);grid-row:auto}
+.soilvals{grid-template-columns:auto 1fr auto 1fr;gap:6px 12px;align-items:baseline}
+.soilvals dd{margin:0;font-weight:700;color:var(--navy)}
+.card-up{gap:8px}
+.reqcard h2{margin:0 0 10px}
+.timeline{list-style:none;margin:6px 0;padding:0;display:grid;gap:0}
+.timeline li{position:relative;padding:0 0 14px 30px;display:flex;flex-direction:column}
+.timeline li::before{content:"";position:absolute;left:6px;top:3px;width:14px;height:14px;border-radius:50%;border:2px solid #C5CDD3;background:#fff}
+.timeline li::after{content:"";position:absolute;left:13px;top:19px;bottom:0;width:2px;background:#DDE3E7}
+.timeline li:last-child::after{display:none}
+.timeline li.done::before{background:var(--green);border-color:var(--green)}
+.timeline li.done::after{background:var(--green-m)}
+.timeline li.now::before{border-color:var(--green);box-shadow:0 0 0 4px var(--green-l)}
+.timeline li b{font-size:16px}
+.timeline li:not(.done):not(.now) b{color:var(--muted);font-weight:500}
+.tab-n{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:10px;background:var(--green-l);color:var(--green-d);font-size:12px;font-weight:700}
+.badge.st-requested{background:#FFF1DA;color:#7A4B00}.badge.st-visit_scheduled{background:#E2EEFB;color:#0B3E73}
+.badge.st-sample_collected{background:#EDE6FB;color:#4B2C86}.badge.st-results_ready{background:var(--green-l);color:var(--green-d)}
+.fw-step{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px;background:#fff}
+.soilgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.soilgrid label{font-size:13px}
+@media (min-width:700px){.soilgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.salt-live{font-size:16px;color:var(--navy);min-height:22px}
+.btn.dict{gap:6px}
+.grid2.wide-left > .stack{align-content:start}

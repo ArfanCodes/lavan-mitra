@@ -91,6 +91,30 @@ CREATE TABLE IF NOT EXISTS feedback (
     verified_by INTEGER REFERENCES users(id),
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS soil_tests (
+    id INTEGER PRIMARY KEY,
+    ref_code TEXT NOT NULL UNIQUE,
+    district_id TEXT NOT NULL,
+    phone_enc TEXT NOT NULL,
+    phone_hash TEXT NOT NULL,
+    phone_last2 TEXT NOT NULL,
+    language TEXT NOT NULL,
+    village TEXT,
+    crop TEXT,
+    season TEXT,
+    salt_signs TEXT,
+    status TEXT NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','visit_scheduled','sample_collected','results_ready','closed')),
+    visit_date TEXT,
+    results_json TEXT,
+    result_source TEXT,
+    officer_note TEXT,
+    officer_id INTEGER REFERENCES users(id),
+    history_json TEXT NOT NULL DEFAULT '[]',
+    consent INTEGER NOT NULL,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_soil_district ON soil_tests(district_id, status);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     user_id INTEGER,

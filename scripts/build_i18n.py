@@ -93,6 +93,13 @@ EN = {
     "model_forecast": "Expected harvest in your district", "q_acre": "quintal per acre", "normal_land": "on land without salt",
     "at_your_salt": "at your salt level", "vs_state": "Compared with the state average", "model_error": "Usual model error",
     "model_data": "Past harvest records used", "try_salt": "Try another salt level", "harvest": "Harvest",
+    "upload_card": "Upload Soil Health Card", "reading_card": "Reading your Soil Health Card", "card_read": "I read your Soil Health Card.",
+    "req_title": "Get an official soil test", "req_btn": "Request a soil test", "village": "Village",
+    "req_consent": "I agree that the agriculture officer of my district can see my number and call me to visit my field.",
+    "req_sent": "Soil test requested", "st_requested": "Requested", "st_visit_scheduled": "Field visit fixed",
+    "st_sample_collected": "Soil sample taken", "st_results_ready": "Results ready", "st_visit_on": "Visit date",
+    "st_waiting": "The officer will call you to fix a visit. Results will appear here.", "soil_results": "Your soil test results",
+    "use_results": "Use these results for crop advice", "officer_note": "Officer's advice",
 }
 
 

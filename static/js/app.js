@@ -35,6 +35,8 @@
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
     speaker: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     stop: '<rect x="7" y="7" width="10" height="10" rx="1"/>',
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
   };
   function icon(name, color, size) {
     const el = document.createElementNS(svgNS, "svg");
@@ -261,7 +263,7 @@
     if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
     const staff = [["regions", "Regions"], ["desk", "Analysis"]];
-    if (r === "officer" || r === "admin") staff.unshift(["inbox", "Questions"]), staff.push(["tools", "Field work"]);
+    if (r === "officer" || r === "admin") staff.unshift(["inbox", "Questions"], ["fieldwork", "Soil tests"]), staff.push(["tools", "Field work"]);
     if (r === "planner" || r === "admin") staff.push(["planner", "Planner"]);
     if (r === "nutrition" || r === "planner" || r === "admin") staff.push(["nutrition", "Nutrition"]);
     if (r === "admin") staff.push(["admin", "Admin"]);
@@ -287,7 +289,7 @@
   }
   const navLabel = (key) => (key.startsWith("nav_") ? t(key) : key);
   const ALL_LABELS = { home: "nav_home", advice: "nav_advice", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
-    inbox: "Farmer questions", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
+    inbox: "Farmer questions", fieldwork: "Field visits and soil tests", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
   function setupNavToggle() {
     const btn = $("#navtoggle"), nav = $("#mainnav");
     btn.addEventListener("click", () => { const open = !nav.classList.contains("open"); nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); });
@@ -396,6 +398,27 @@
     return adviceVoice(v);
   };
 
+  // ---------------------------------------------------------------- soil test helpers
+  const SOIL_FIELDS = [["ec", "EC", "dS/m"], ["ph", "pH", ""], ["oc", "OC", "%"], ["n", "N", "kg/ha"], ["p", "P", "kg/ha"], ["k", "K", "kg/ha"],
+    ["s", "S", "ppm"], ["zn", "Zn", "ppm"], ["b", "B", "ppm"], ["fe", "Fe", "ppm"], ["esp", "ESP", "%"], ["sar", "SAR", ""],
+    ["water_ec", "Water EC", "dS/m"], ["water_sar", "Water SAR", ""]];
+  const eceOf = (v) => (v && v.ec != null ? (v.ec_method === "paste" ? v.ec : Math.round(v.ec * 2.2 * 100) / 100) : null);
+  // The engine takes Soil Health Card EC (1:2 extract); a saturated paste value is converted back.
+  const ec12Of = (v) => (v.ec_method === "paste" ? Math.round(v.ec / 2.2 * 100) / 100 : v.ec);
+  function pickFile(onFile) {
+    const inp = h("input", { type: "file", accept: "image/jpeg,image/png,application/pdf", hidden: true });
+    inp.addEventListener("change", () => { if (inp.files && inp.files[0]) onFile(inp.files[0]); inp.remove(); });
+    document.body.append(inp); inp.click();
+  }
+  async function readCard(file, url) {
+    const fd = new FormData(); fd.append("card", file, file.name || "card.jpg"); fd.append("language", S.lang);
+    return api(url || "/api/soil/read-card", { method: "POST", form: fd });
+  }
+  function soilTable(values) {
+    const rows = SOIL_FIELDS.filter(([k]) => values[k] != null);
+    return h("dl", { class: "soilvals" }, rows.flatMap(([k, label, unit]) => [h("dt", { text: label }), h("dd", { class: "num", text: values[k] + (unit ? " " + unit : "") })]));
+  }
+
   // Voice conversation: the farmer talks, the details fill in, the app asks for anything missing, then shows advice.
   const NEEDS = ["district", "crop", "season", "salt"];
   function missingField(f) {
@@ -416,7 +439,8 @@
     const gen = S.voiceGen = (S.voiceGen || 0) + 1;
     const alive = () => gen === S.voiceGen && location.hash === "#advice" && S.f.step === 1;
     f.chat = f.chat || [{ who: "app", key: "ask_start" }];
-    let fails = 0, mode = "idle";
+    let fails = 0, mode = "idle", skipAudio = false;
+    const cardBox = h("div");
     const chat = h("div", { class: "chat", role: "log", "aria-live": "polite" });
     const status = h("div", { class: "vstatus", role: "status" });
     const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
@@ -426,8 +450,9 @@
     const details = h("dl", { class: "vdetails" });
     const go = h("button", { class: "btn btn-p btn-lg", type: "button", onclick: () => showAdvice() });
     const byHand = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.step = 2; route(); } });
+    const cardBtn = h("button", { class: "btn btn-o card-up", type: "button", onclick: () => pickFile(onCard) });
     const detailsHead = h("h2"), restart = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
-      stopAll(); Object.assign(f, { district: null, crop: null, season: null, salt: null, soil_ec: null, asked: null, chat: null, langSet: false, advice: null }); route();
+      stopAll(); Object.assign(f, { district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, asked: null, chat: null, langSet: false, advice: null }); route();
     } });
     let fresh = [];
     function paint() {
@@ -444,6 +469,8 @@
       detailsHead.textContent = t("your_details"); restart.textContent = t("start_again");
       go.textContent = t("show_advice"); go.disabled = !!missingField(f);
       byHand.textContent = t("choose_by_hand");
+      cardBtn.replaceChildren(icon("camera", "#1B6B34", 20), t("upload_card"));
+      cardBox.replaceChildren(f.card ? soilTable(f.card) : "");
       setMode(mode);
     }
     function setMode(m) {
@@ -467,6 +494,7 @@
     }
     async function onAudio(blob, heard) {
       if (!alive()) return;
+      if (skipAudio) { skipAudio = false; return; }
       setMode("busy");
       let r = null;
       if (heard) { try { r = await Voice.transcribe(blob, f.langSet ? S.lang : "unknown"); } catch (e) { r = null; } }
@@ -484,9 +512,27 @@
       const fl = u.by === "keywords" ? keywordFields(r.transcript, u.english) : u.fields;
       for (const k of NEEDS) if (fl[k]) { f[k] = fl[k]; fresh.push(k); }
       if (fl.soil_ec != null) { f.soil_ec = fl.soil_ec; f.salt = "card"; fresh.push("salt"); }
+      if (fl.place_heard) f.place = fl.place_heard;
       f.advice = null;
+      await proceed(fl.place_heard && !fl.district);
+    }
+    async function onCard(file) {
+      if (mode === "live") { skipAudio = true; Voice.stop(); }
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+      f.chat.push({ who: "app", key: "reading_card" }); paint(); setMode("busy");
+      try {
+        const r = await readCard(file);
+        f.card = r.values; f.soil_ec = ec12Of(r.values); f.salt = "card"; fresh.push("salt");
+        if (r.values.village && !f.place) f.place = r.values.village;
+        const msg = t("card_read") + " EC " + r.values.ec + " dS/m" + (r.values.ph != null ? ", pH " + r.values.ph : "") + ".";
+        f.chat.push({ who: "app", text: msg }); paint(); setMode("speaking"); await sayAndWait(msg);
+        await proceed(false);
+      } catch (e) { f.chat.push({ who: "app", text: e.message }); paint(); setMode("idle"); }
+    }
+    async function proceed(placeMissingIn) {
+      if (!alive()) return;
       const need = missingField(f);
-      const placeMissing = need === "district" && fl.place_heard && !fl.district;
+      const placeMissing = need === "district" && placeMissingIn;
       fails = need && need === f.asked && !fresh.length ? fails + 1 : 0;
       f.asked = need;
       paint();
@@ -503,7 +549,8 @@
     v.append(h("div", { class: "card land-box vbox" },
       h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)),
       h("div", { class: "lb-form" }, h("div", { class: "lb-head" }, detailsHead, restart), details,
-        h("div", { class: "rowacts" }, go, byHand))));
+        cardBox,
+        h("div", { class: "rowacts" }, go, cardBtn, byHand))));
     paint();
   }
 
@@ -583,7 +630,14 @@
     });
     const soil = h("input", { id: "f-soil", type: "number", min: "0", max: "40", step: "0.1", inputmode: "decimal", value: f.soil_ec ?? "", placeholder: "0.0" });
     soil.addEventListener("input", () => { f.soil_ec = soil.value === "" ? null : Number(soil.value); f.advice = null; });
-    const soilWrap = h("div", { class: "span2", hidden: f.salt !== "card" }, h("label", { for: "f-soil", text: t("soil_card_value") }), soil);
+    const upNote = h("div", { class: "note", role: "status" });
+    const upBtn = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => pickFile(async (file) => {
+      upNote.textContent = t("reading_card");
+      try { const r = await readCard(file); f.card = r.values; f.soil_ec = ec12Of(r.values); soil.value = f.soil_ec; f.advice = null; flash(soil); upNote.textContent = t("card_read") + " EC " + r.values.ec; }
+      catch (e) { upNote.textContent = e.message; }
+    }) }, icon("camera", "#1B6B34", 18), t("upload_card"));
+    const soilWrap = h("div", { class: "span2", hidden: f.salt !== "card" }, h("label", { for: "f-soil", text: t("soil_card_value") }),
+      h("div", { class: "row" }, soil, upBtn), upNote);
     const SALT_OPTS = ["card", "yes", "no", "unsure"];
     const saltBox = h("div", { class: "crops salt-opts", role: "group", "aria-labelledby": "salt-q" });
     const saltBtns = SALT_OPTS.map((id) => h("button", { type: "button", class: "cropb", "aria-pressed": String(f.salt === id), onclick: () => {
@@ -681,6 +735,36 @@
   }
   const cropEn = (id) => (window.I18N.en["crop_" + id] || id);
 
+  function soilRequestCard(f, d) {
+    const box = h("div", { class: "stack", hidden: true });
+    const village = h("input", { id: "st-village", type: "text", maxlength: "80", value: f.place || "", autocomplete: "off" });
+    const phone = h("input", { id: "st-phone", type: "tel", inputmode: "numeric", autocomplete: "tel", maxlength: "13", placeholder: "98XXXXXX10" });
+    const consent = h("input", { type: "checkbox", id: "st-consent" });
+    const err = h("div", { class: "err", role: "alert" });
+    const send = h("button", { class: "btn btn-p", type: "button" }, t("req_btn"));
+    const open = h("button", { class: "btn btn-p", type: "button", onclick: () => { box.hidden = false; open.hidden = true; (village.value ? phone : village).focus(); } }, icon("flask", "#fff", 20), t("req_btn"));
+    send.addEventListener("click", async () => {
+      err.textContent = "";
+      if (!/^(\+?91)?[6-9]\d{9}$/.test(phone.value.replace(/[\s-]/g, ""))) { err.textContent = t("phone"); phone.focus(); return; }
+      if (!consent.checked) { err.textContent = t("req_consent"); return; }
+      send.disabled = true;
+      try {
+        const r = await api("/api/soil/request", { method: "POST", body: { district_id: f.district, phone: phone.value, language: S.lang, village: village.value || null,
+          crop: f.crop, season: f.season, salt_signs: f.salt, consent: true } });
+        try { localStorage.setItem("ss_soil_ref", r.ref_code); } catch (e) { /* ignore */ }
+        box.replaceChildren(h("div", { class: "ok-box stack" }, h("b", { text: t("req_sent") }), h("div", { text: t("your_ref") }), h("div", { class: "ref", text: r.ref_code }),
+          h("div", { text: t("keep_ref") }), h("div", null, h("a", { class: "btn btn-p", href: "#status" }, t("nav_status")))));
+        sayAndWait(t("req_sent") + ". " + t("your_ref") + " " + r.ref_code.split("").join(" "));
+      } catch (ex) { err.textContent = ex.message; send.disabled = false; }
+    });
+    box.append(h("div", { class: "form two" },
+      h("div", null, h("label", { for: "st-village", text: t("village") }), village),
+      h("div", null, h("label", { for: "st-phone", text: t("phone") }), phone)),
+      h("label", { class: "check", for: "st-consent" }, consent, h("span", { text: t("req_consent") })), err, h("div", null, send));
+    return h("section", { class: "card reqcard", style: "margin-top:14px", "aria-labelledby": "req-h" },
+      h("h2", { id: "req-h", text: t("req_title") }), h("div", null, open), box);
+  }
+
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
@@ -732,6 +816,8 @@
           cropErr ? [h("dt", { text: t("model_error") }), h("dd", { class: "num", text: "±" + Math.round(cropErr.median_err_pct) + "%" })] : [],
           ym.rows_train ? [h("dt", { text: t("model_data") }), h("dd", { class: "num", text: (ym.rows_train + ym.rows_test).toLocaleString("en-IN") })] : [])));
     }
+
+    if (!fromTest) v.append(soilRequestCard(f, d));
 
     const vsSalt = res.crops.filter((c) => c.in_season || c.is_current).sort((a, b) => b.yield_kept_pct - a.yield_kept_pct || b.salt_half - a.salt_half);
     const keptAt = (c, ece) => Math.round(Math.max(0, Math.min(100, 100 - c.yield.slope * Math.max(0, ece - c.yield.salt_limit))));
@@ -819,7 +905,7 @@
     v.append(h("div", { class: "card stack", style: "margin-top:14px" }, h("label", { for: "f-pick", text: t("check_crop") }), pick, pickOut));
     v.append(h("div", { class: "rowacts" },
       h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
-      h("button", { class: "btn btn-o", type: "button", onclick: () => { Object.assign(f, { step: 1, district: null, crop: null, season: null, salt: null, soil_ec: null, asked: null, chat: null, langSet: false, advice: null }); route(); } }, t("start_again"))));
+      h("button", { class: "btn btn-o", type: "button", onclick: () => { Object.assign(f, { step: 1, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, asked: null, chat: null, langSet: false, advice: null }); route(); } }, t("start_again"))));
     // Prepare the spoken version in the background so "Listen" plays at once.
     const key = S.lang + "|" + sentence;
     if (!S.f.audioCache[key]) setTimeout(() => { if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {}); }, 1200);
@@ -874,7 +960,8 @@
 
   ROUTES.status = (v) => {
     v.append(h("div", { class: "secHead" }, h("h1", { text: t("status_title") })));
-    const ref = h("input", { id: "s-ref", type: "text", autocomplete: "off", placeholder: "SS-ABC234", maxlength: "12" });
+    let saved = ""; try { saved = localStorage.getItem("ss_soil_ref") || ""; } catch (e) { /* ignore */ }
+    const ref = h("input", { id: "s-ref", type: "text", autocomplete: "off", placeholder: "SS-ABC234 / ST-ABC234", maxlength: "12", value: saved });
     const last4 = h("input", { id: "s-last4", type: "tel", inputmode: "numeric", maxlength: "4" });
     const err = h("div", { class: "err", role: "alert" }); const out = h("div", { class: "stack", style: "margin-top:14px" });
     const form = h("form", { class: "card form two", novalidate: true },
@@ -883,6 +970,11 @@
       h("div", null, h("button", { class: "btn btn-p", type: "submit" }, t("check"))), err);
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); err.textContent = ""; out.replaceChildren();
+      if (/^st-/i.test(ref.value.trim())) {
+        try { soilStatus(out, await api("/api/soil/lookup", { method: "POST", body: { ref_code: ref.value, phone_last4: last4.value } })); }
+        catch (ex) { err.textContent = ex.message; }
+        return;
+      }
       try {
         const r = await api("/api/questions/lookup", { method: "POST", body: { ref_code: ref.value, phone_last4: last4.value } });
         out.append(h("div", { class: "card" }, h("div", { class: "note", text: t("your_question") }), h("p", { text: r.question })));
@@ -898,6 +990,34 @@
     });
     v.append(form, out);
   };
+
+  const SOIL_STEPS = ["requested", "visit_scheduled", "sample_collected", "results_ready"];
+  function soilTimeline(r, labels) {
+    const at = {}; for (const ev of r.history || []) at[ev.event] = ev.at;
+    const idx = r.status === "results_ready" || r.status === "closed" ? SOIL_STEPS.length : SOIL_STEPS.indexOf(r.status);
+    return h("ol", { class: "timeline" }, SOIL_STEPS.map((st, i) => h("li", { class: i < idx ? "done" : i === idx ? "now" : "" },
+      h("b", { text: labels(st) }),
+      at[st] ? h("span", { class: "note", text: fmtDate(at[st]) }) : null,
+      st === "visit_scheduled" && r.visit_date ? h("span", { class: "note", text: labels("visit_on") + ": " + r.visit_date }) : null)));
+  }
+  function soilStatus(out, r) {
+    out.replaceChildren(h("div", { class: "card stack" }, h("div", { class: "row" }, h("b", { class: "ref", text: r.ref_code })), soilTimeline(r, (k) => t("st_" + k))));
+    if (!r.results) { out.append(h("div", { class: "disc", text: t("st_waiting") })); return; }
+    const ece = r.ece;
+    const say = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+    const spoken = t("soil_results") + ". EC " + r.results.ec + " dS/m. " + (r.results.ph != null ? "pH " + r.results.ph + ". " : "") + t("sal_c" + saltClass(ece)) + ". " + (r.officer_note || "");
+    say.addEventListener("click", () => speakLocal(spoken, say));
+    const use = h("button", { class: "btn btn-p", type: "button", onclick: () => {
+      Object.assign(S.f, { district: r.district_id, crop: S.f.crop || r.crop, season: S.f.season || r.season, salt: "card", soil_ec: ec12Of(r.results), card: r.results, advice: null, chat: null });
+      S.f.step = S.f.crop && S.f.season ? 4 : 1; if (location.hash === "#advice") route(); else location.hash = "#advice";
+    } }, t("use_results"));
+    out.append(h("section", { class: "card saltcard stack" }, h("h2", { text: t("soil_results") }),
+      h("div", { class: "salt-top" }, h("span", { class: "salt-num num", text: ece.toFixed(1) }), h("span", { class: "salt-unit", text: "dS/m ECe" }),
+        h("span", { class: "salt-cls c" + saltClass(ece), text: t("sal_c" + saltClass(ece)) })),
+      saltMeter(ece), soilTable(r.results),
+      r.officer_note ? h("div", { class: "ok-box" }, h("b", { text: t("officer_note") }), h("div", { text: r.officer_note })) : null,
+      h("div", { class: "rowacts" }, use, say)));
+  }
 
   ROUTES.notices = async (v) => {
     v.append(h("div", { class: "secHead" }, h("h1", { text: t("notices_title") })));
@@ -1234,7 +1354,8 @@
         const keep = S.lang; S.lang = q.language;
         try { listen.disabled = true; const u = await prepareAudio(q.question, true); new Audio(u).play(); } catch (e) { toast("Voice is not available right now."); } finally { S.lang = keep; listen.disabled = false; }
       });
-      const reply = h("textarea", { id: "reply", maxlength: "1500", placeholder: "Write a short, clear reply. The farmer can hear it read aloud in " + (LANG_NAMES[q.language] || "their language") + "." });
+      const reply = h("textarea", { id: "reply", maxlength: "1500", placeholder: "Write or speak a short, clear reply. The farmer can hear it read aloud in " + (LANG_NAMES[q.language] || "their language") + "." });
+      const dictate = dictateButton((txt) => { reply.value = (reply.value ? reply.value + " " : "") + txt; });
       const err = h("div", { class: "err", role: "alert" });
       const send = h("button", { class: "btn btn-p", type: "button" }, "Send reply");
       send.addEventListener("click", async () => {
@@ -1252,8 +1373,157 @@
           h("div", { class: "row" }, h("b", { text: "Phone:" }), phoneBox, showPhone),
           ctx.crop ? h("div", { class: "note", text: "Context: grows " + ctx.crop + (ctx.season ? ", " + ctx.season + " season" : "") }) : null,
           q.replies.length ? h("div", { class: "stack" }, q.replies.map((r) => h("div", { class: "ok-box" }, h("b", { text: r.display_name }), h("div", { text: r.reply_text }), h("div", { class: "note", text: fmtDate(r.created_at) })))) : null,
-          q.status !== "closed" ? h("div", { class: "stack" }, h("label", { for: "reply", text: "Your reply" }), reply, err, h("div", { class: "row" }, send, close)) : null,
+          q.status !== "closed" ? h("div", { class: "stack" }, h("div", { class: "row" }, h("label", { for: "reply", text: "Your reply" }), dictate), reply, err, h("div", { class: "row" }, send, close)) : null,
           h("div", { class: "note", text: "Viewing the full number is recorded in the audit log." }))));
+    }
+    drawTabs(); await load();
+  };
+
+  // Officer voice: tap, speak (any language), the words come back as text. Stops by itself after a pause.
+  function dictateButton(onText, label) {
+    let busy = false;
+    const b = h("button", { class: "btn btn-o btn-s dict", type: "button" }, icon("mic", "#1B6B34", 18), label || "Speak");
+    b.addEventListener("click", async () => {
+      if (busy) { Voice.stop(); return; }
+      if (!Voice.supported()) { toast("Voice is not available in this browser."); return; }
+      try {
+        await Voice.start(async (blob, heard) => {
+          b.classList.remove("btn-r"); b.lastChild.textContent = "Understanding…";
+          try { if (heard) { const r = await Voice.transcribe(blob, "unknown"); if (r.transcript) await onText(r.transcript); } }
+          catch (e) { toast(e.message); }
+          busy = false; b.lastChild.textContent = label || "Speak";
+        }, { auto: true });
+        busy = true; b.classList.add("btn-r"); b.lastChild.textContent = "Listening… tap to stop";
+      } catch (e) { toast("Microphone is blocked."); }
+    });
+    b.replaceChildren(icon("mic", "#1B6B34", 18), document.createTextNode(label || "Speak"));
+    return b;
+  }
+
+  const ST_LABEL = { requested: "Requested", visit_scheduled: "Field visit fixed", sample_collected: "Sample taken", results_ready: "Results sent", closed: "Closed", visit_on: "Visit" };
+  ROUTES.fieldwork = async (v) => {
+    needUser(["officer", "admin"]);
+    let filter = "active";
+    v.append(h("div", { class: "secHead" }, h("h1", { text: "Field visits and soil tests" }), h("span", { class: "note", text: S.user.district_id ? districtById(S.user.district_id).name : "All districts" })));
+    const tabs = h("div", { class: "tabs", role: "tablist" });
+    const list = h("div", { class: "stack" }), pane = h("div", { class: "stack" });
+    v.append(tabs, h("div", { class: "grid2 wide-left" }, list, pane));
+    let counts = {};
+    function drawTabs() {
+      const active = (counts.requested || 0) + (counts.visit_scheduled || 0) + (counts.sample_collected || 0);
+      tabs.replaceChildren(...[["active", "To do", active], ["requested", "Requested", counts.requested], ["visit_scheduled", "Visit fixed", counts.visit_scheduled],
+        ["sample_collected", "Sample taken", counts.sample_collected], ["results_ready", "Results sent", counts.results_ready], ["all", "All", null]].map(([k, n, c]) =>
+        h("button", { type: "button", role: "tab", "aria-selected": String(filter === k), onclick: () => { filter = k; drawTabs(); load(); } }, n, c != null ? h("span", { class: "tab-n", text: String(c || 0) }) : null)));
+    }
+    async function load(keepId) {
+      list.replaceChildren(h("div", { class: "note", text: "Loading…" }));
+      const r = await api("/api/officer/soil?status=" + filter);
+      counts = r.counts; drawTabs();
+      list.replaceChildren();
+      if (!r.items.length) list.append(h("div", { class: "disc", text: "No soil test requests here." }));
+      for (const it of r.items) {
+        const item = h("button", { type: "button", class: "q-item" + (it.id === keepId ? " sel" : ""), style: "text-align:left;cursor:pointer", onclick: () => { list.querySelectorAll(".q-item").forEach((x) => x.classList.remove("sel")); item.classList.add("sel"); open(it); } },
+          h("div", { class: "row" }, h("b", { text: it.ref_code }), h("span", { class: "badge st-" + it.status, text: ST_LABEL[it.status] }), h("span", { class: "badge", text: LANG_NAMES[it.language] || it.language })),
+          h("div", { text: [it.village, districtById(it.district_id).name, it.crop ? cropName(it.crop) : null, it.season].filter(Boolean).join(" · ") }),
+          h("div", { class: "note", text: fmtDate(it.created_at) + " · " + it.phone_masked + (it.visit_date ? " · visit " + it.visit_date : "") }));
+        list.append(item);
+        if (it.id === keepId) open(it);
+      }
+    }
+    function open(it) {
+      const phoneBox = h("span", { text: it.phone_masked });
+      const showPhone = h("button", { class: "btn btn-o btn-s", type: "button" }, "Show number to call");
+      showPhone.addEventListener("click", async () => { try { const r = await api(`/api/officer/soil/${it.id}/phone`, { method: "POST" }); phoneBox.textContent = r.phone; showPhone.remove(); } catch (e) { toast(e.message); } });
+      const err = h("div", { class: "err", role: "alert" });
+      async function stage(status, extra) {
+        err.textContent = "";
+        try { await api(`/api/officer/soil/${it.id}/stage`, { method: "POST", body: Object.assign({ status }, extra || {}) }); toast(ST_LABEL[status]); load(it.id); }
+        catch (e) { err.textContent = e.message; }
+      }
+      const actions = h("div", { class: "stack" });
+      if (it.status === "requested" || it.status === "visit_scheduled") {
+        const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+        const date = h("input", { type: "date", id: "fv-date", value: it.visit_date || tomorrow, min: new Date().toISOString().slice(0, 10) });
+        actions.append(h("div", { class: "fw-step" }, h("b", { text: "1. Fix the field visit" }),
+          h("div", { class: "row" }, h("label", { class: "sr", for: "fv-date", text: "Visit date" }), date,
+            h("button", { class: "btn btn-p", type: "button", onclick: () => stage("visit_scheduled", { visit_date: date.value }) }, it.status === "visit_scheduled" ? "Change date" : "Fix visit"))));
+      }
+      if (it.status === "visit_scheduled") {
+        actions.append(h("div", { class: "fw-step" }, h("b", { text: "2. After the visit" }),
+          h("div", null, h("button", { class: "btn btn-p", type: "button", onclick: () => stage("sample_collected") }, "Soil sample taken, sent to lab"))));
+      }
+      if (it.status === "sample_collected" || it.status === "results_ready") actions.append(resultsForm(it, () => load(it.id)));
+      const salt = { yes: "Sees salt signs", no: "No salt signs", unsure: "Not sure about salt", card: "Has a Soil Health Card" }[it.salt_signs] || "Not asked";
+      pane.replaceChildren(h("div", { class: "panel" }, h("h3", null, h("span", { text: it.ref_code }), h("span", { class: "badge st-" + it.status, text: ST_LABEL[it.status] })),
+        h("div", { class: "in stack" },
+          h("dl", { class: "kv" },
+            h("dt", { text: "Village" }), h("dd", { text: (it.village || "Not given") + " · " + districtById(it.district_id).name }),
+            h("dt", { text: "Crop" }), h("dd", { text: it.crop ? cropName(it.crop) + (it.season ? ", " + it.season : "") : "Not given" }),
+            h("dt", { text: "Salt" }), h("dd", { text: salt }),
+            h("dt", { text: "Language" }), h("dd", { text: LANG_NAMES[it.language] || it.language })),
+          h("div", { class: "row" }, h("b", { text: "Phone:" }), phoneBox, showPhone),
+          soilTimeline(it, (k) => ST_LABEL[k]),
+          actions, err,
+          it.status !== "closed" && it.status !== "requested" ? h("div", null, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => stage("closed") }, "Close request")) : null,
+          h("div", { class: "note", text: "Viewing the full number is recorded in the audit log." }))));
+    }
+    function resultsForm(it, done) {
+      const vals = Object.assign({}, it.results || {});
+      const inputs = {};
+      let source = it.result_source || "typed";
+      const method = h("select", { id: "r-method" }, h("option", { value: "1:2" }, "1:2 extract (Soil Health Card)"), h("option", { value: "paste" }, "Saturated paste (ECe)"));
+      method.value = vals.ec_method || "1:2";
+      const live = h("div", { class: "salt-live", role: "status" });
+      function showLive() {
+        const ec = Number(inputs.ec.value);
+        if (!inputs.ec.value || isNaN(ec)) { live.textContent = ""; return; }
+        const ece = method.value === "paste" ? ec : ec * 2.2;
+        live.replaceChildren(h("b", { text: "ECe " + ece.toFixed(1) + " dS/m" }), " · " + window.I18N.en["sal_c" + saltClass(ece)]);
+      }
+      const grid = h("div", { class: "soilgrid" }, SOIL_FIELDS.map(([k, label, unit]) => {
+        const inp = inputs[k] = h("input", { id: "r-" + k, type: "number", step: "any", inputmode: "decimal", value: vals[k] ?? "" });
+        inp.addEventListener("input", showLive);
+        return h("div", null, h("label", { for: "r-" + k, text: label + (unit ? " (" + unit + ")" : "") }), inp);
+      }));
+      method.addEventListener("change", showLive);
+      function fill(v, src) {
+        source = src;
+        for (const [k] of SOIL_FIELDS) if (v[k] != null) { inputs[k].value = v[k]; inputs[k].classList.remove("filled"); void inputs[k].offsetWidth; inputs[k].classList.add("filled"); }
+        if (v.ec_method) method.value = v.ec_method;
+        showLive();
+      }
+      const note = h("textarea", { id: "r-note", maxlength: "1500", placeholder: "Advice for the farmer, for example: apply gypsum before sowing, grow CSR 27 rice." });
+      note.value = it.officer_note || "";
+      const status = h("div", { class: "note", role: "status" });
+      const speak = dictateButton(async (txt) => {
+        status.textContent = "Heard: " + txt;
+        const r = await api("/api/officer/soil/spoken", { method: "POST", body: { transcript: txt } });
+        const n = Object.keys(r.values).filter((k) => k !== "village" && k !== "sample_date").length;
+        if (!n) { status.textContent = "Heard: " + txt + " · no values found, try again"; return; }
+        fill(r.values, "voice");
+      }, "Speak results");
+      const upload = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => pickFile(async (file) => {
+        status.textContent = "Reading the card…";
+        try { const r = await readCard(file, "/api/officer/soil/read-card"); fill(r.values, "card"); status.textContent = "Card read. Check the values, then send."; }
+        catch (e) { status.textContent = e.message; }
+      }) }, icon("camera", "#1B6B34", 18), "Upload card");
+      const noteMic = dictateButton((txt) => { note.value = (note.value ? note.value + " " : "") + txt; }, "Speak advice");
+      const err = h("div", { class: "err", role: "alert" });
+      const send = h("button", { class: "btn btn-p", type: "button" }, it.status === "results_ready" ? "Update results" : "Send results to farmer");
+      send.addEventListener("click", async () => {
+        err.textContent = "";
+        const out = {}; for (const [k] of SOIL_FIELDS) if (inputs[k].value !== "") out[k] = Number(inputs[k].value);
+        out.ec_method = method.value;
+        if (out.ec == null) { err.textContent = "Enter at least the soil EC."; inputs.ec.focus(); return; }
+        send.disabled = true;
+        try { await api(`/api/officer/soil/${it.id}/results`, { method: "POST", body: { values: out, source, note: note.value || null } }); toast("Results sent to " + it.ref_code); done(); }
+        catch (e) { err.textContent = e.message; send.disabled = false; }
+      });
+      setTimeout(showLive, 0);
+      return h("div", { class: "fw-step" }, h("b", { text: it.status === "results_ready" ? "Results sent to the farmer" : "3. Enter the lab results" }),
+        h("div", { class: "row" }, speak, upload), status,
+        h("div", null, h("label", { for: "r-method", text: "EC measured in" }), method), grid, live,
+        h("div", { class: "row" }, h("label", { for: "r-note", text: "Advice for the farmer" }), noteMic), note, err, h("div", null, send));
     }
     drawTabs(); await load();
   };
