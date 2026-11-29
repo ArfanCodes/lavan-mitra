@@ -832,3 +832,7 @@ a.src{font-size:13px;color:var(--muted);text-decoration:underline;overflow-wrap:
 .dk-tabs button[aria-selected=true]{background:var(--navy);border-color:var(--navy);color:#fff}
 .dk-sec{gap:18px}
 .dk-sec > .panel{margin:0}
+
+/* v34: before the conversation starts the chat is hidden, so the voice button spans the whole box and sits in its centre */
+.vbox.solo .lb-voice > .chat:empty + .orb-stage,
+.vbox.solo .lb-voice > .chat:has(> .msg:only-child) + .orb-stage{grid-column:1 / -1}
