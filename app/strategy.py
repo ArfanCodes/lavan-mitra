@@ -139,3 +139,59 @@ def plans(inp: LandInput, strategy: str = "single", rotation: bool = False) -> d
                            "freshwater_mm": sum(seasons[k]["freshwater_mm"] for k in order if seasons.get(k)),
                            "note": cropping_data()["rotation_note"]}
     return out
+
+
+# ---------------------------------------------------------------- food security planning (district level)
+FOOD_KEYS = ("protein", "iron", "zinc", "energy")
+
+
+def food_strategies(district_id: str, season: str, food_share: float = 0.5) -> dict:
+    """Strategy A: the highest-earning crop on all the land. Strategy B: the same crop on (1 - food_share) of the land
+    and the in-season food crop that feeds the most people on the rest. Same engine, same salt, same prices.
+    food_share is the planner's choice, not a recommendation."""
+    if not 0.1 <= food_share <= 0.9:
+        raise ValueError("food_share must be between 0.1 and 0.9")
+    data = load_data()
+    res = evaluate(LandInput(district_id=district_id, season=season, current_crop="rice"))
+    crops = {c["id"]: c for c in res["crops"]}
+    profits = res["_profits"]
+    money_crops = [c for c in res["crops"] if c["in_season"] and profits[c["id"]] is not None]
+    if not money_crops:
+        return {"available": False, "reason": "No crop with price data fits this season here."}
+    a = max(money_crops, key=lambda c: c["profit_acre"]["p50"])
+
+    def feeds(c):
+        n = c["nutrition"]
+        return (n["protein"] or 0) + (n["iron"] or 0)
+
+    food = [c for c in money_crops if c["id"] != a["id"] and data["crops"][c["id"]].get("nutrition", {}).get("protein_g") and feeds(c) > feeds(a)]
+    b_food = max(food, key=feeds) if food else None
+
+    def side(parts):
+        arr = sum(s * profits[cid] for cid, s in parts)
+        m = _money(arr)
+        edible = sum(s * crops[cid]["harvest_kg_acre"] * (data["crops"][cid].get("nutrition", {}).get("edible_fraction") or 0) for cid, s in parts)
+        people = {}
+        for k in FOOD_KEYS:
+            vals = [crops[cid]["nutrition"].get(k) for cid, _ in parts]
+            people[k] = None if any(v is None for v in vals) else round(sum(s * v for (cid, s), v in zip(parts, vals)), 1)
+        per_1000 = 1000 / 0.404686   # acres in 1,000 ha
+        return {"parts": [{"crop": cid, "name": crops[cid]["name"], "share": round(s, 2), "label": crops[cid]["label"]} for cid, s in parts],
+                "money": m, "edible_kg_acre": round(edible), "people_acre": people,
+                "per_1000_ha": {"income_lakh": None if m is None else round(m["p50"] * per_1000 / 1e5, 1),
+                                "food_tonnes": round(edible * per_1000 / 1000),
+                                "people": {k: (None if v is None else round(v * per_1000)) for k, v in people.items()}}}
+
+    A = side([(a["id"], 1.0)])
+    B = side([(a["id"], 1 - food_share), (b_food["id"], food_share)]) if b_food else None
+    trade = None
+    if B and A["money"] and B["money"]:
+        trade = {"income_change_acre": B["money"]["p50"] - A["money"]["p50"],
+                 "protein_people_change_acre": None if None in (A["people_acre"]["protein"], B["people_acre"]["protein"]) else round(B["people_acre"]["protein"] - A["people_acre"]["protein"], 1),
+                 "iron_people_change_acre": None if None in (A["people_acre"]["iron"], B["people_acre"]["iron"]) else round(B["people_acre"]["iron"] - A["people_acre"]["iron"], 1)}
+    return {"available": True, "district": district_id, "season": season, "salt": res["salinity"]["ece"], "food_share": food_share,
+            "a": A, "b": B, "trade": trade,
+            "b_none": None if B else (a["name"] + " already feeds the most people per acre of the in-season crops with price data here, "
+                                       "so adding a food crop would not raise nutrition. Strategy A is also the food choice."),
+            "note": "People whose yearly need is met (ICMR-NIN RDA 2020, IFCT 2017), at this district's salt and the engine's prices. "
+                    "District population and food demand are not in our data, so results are per acre and per 1,000 ha, not against the district's need."}

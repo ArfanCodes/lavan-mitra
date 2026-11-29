@@ -8,6 +8,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app import db, security
+from app.strategy import food_strategies
 from app.analysis import (blue_green_plan, crop_mix, explain, multi_year, nutrition_compare, nutrition_view, planner_summary,
                           seed_demand, sensitivity, stress_test)
 from app.engine import EngineError, LandInput, evaluate, load_data, public as public_result
@@ -388,3 +389,13 @@ def region_planning(season: str = "kharif", user: dict = Depends(security.requir
 @router.get("/regions/schemes")
 def region_schemes(season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
     return reg.scheme_matrix(_season(season))
+
+
+@router.get("/nutrition/strategies")
+def nutrition_strategies(district_id: str, season: str = "kharif", food_share: float = 0.5,
+                         user: dict = Depends(security.require_roles("nutrition", "planner", "admin", "officer"))):
+    if district_id not in load_data()["districts"]:
+        raise HTTPException(status_code=400, detail="Unknown district")
+    if not 0.1 <= food_share <= 0.9:
+        raise HTTPException(status_code=400, detail="food_share must be between 0.1 and 0.9")
+    return _engine(food_strategies, district_id, _season(season), food_share)

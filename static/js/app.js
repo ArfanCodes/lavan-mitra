@@ -2728,8 +2728,51 @@
       h("div", { class: "note", style: "margin-top:10px", text: "People fed per acre per year, using ICMR-NIN 2020 daily needs: protein 0.83 g per kg body weight (60 kg adult), iron 19 mg, zinc 17 mg. Nutrient values from IFCT 2017." }));
     const cmpBox = h("div", { class: "panel" }, h("h3", { text: "Blue-Green advantage: regular rice alone vs 70% salt-tolerant rice + 30% Salicornia" }), h("div", { class: "in stack" }));
     chart.before(cmpBox);
+    // Food security: Strategy A (highest income crop on all land) vs Strategy B (same crop + the best food crop).
+    const share = h("input", { id: "fs-share", type: "range", min: "10", max: "90", step: "10", value: "50" });
+    const shareOut = h("output", { class: "num", for: "fs-share", text: "50%" });
+    const fsBody = h("div", { class: "in stack" });
+    const fsBox = h("div", { class: "panel", id: "food-strat" }, h("h3", { text: "Food security: income first vs income + food crops" }),
+      h("div", { class: "in stack" }, h("div", { class: "salt-try" }, h("label", { for: "fs-share", text: "Land given to the food crop in Strategy B" }), shareOut, share), fsBody));
+    cmpBox.before(fsBox);
+    async function loadFood() {
+      shareOut.textContent = share.value + "%";
+      let r;
+      try { r = await api(`/api/nutrition/strategies?district_id=${dSel.value}&season=${sSel.value}&food_share=${Number(share.value) / 100}`); }
+      catch (e) { fsBody.replaceChildren(h("div", { class: "note", text: e.message })); return; }
+      if (!r.available) { fsBody.replaceChildren(h("div", { class: "note", text: r.reason })); return; }
+      const cols = [["Strategy A: income first", r.a], ["Strategy B: income + food", r.b]].filter((c) => c[1]);
+      const ppl = (v) => (v === null || v === undefined ? "no data" : v.toLocaleString("en-IN") + " people");
+      const row = (label, fn) => h("tr", null, h("th", { scope: "row", text: label }), cols.map(([, s]) => h("td", { class: "num" }, fn(s))));
+      const kids = [h("div", { class: "ptable-wrap" }, h("table", { class: "ptable" },
+        h("thead", null, h("tr", null, h("td"), cols.map(([n, s]) => h("th", { scope: "col" }, h("div", { text: n }), h("b", { text: s.parts.map((p) => p.name.split(" (")[0] + (s.parts.length > 1 ? " " + Math.round(p.share * 100) + "%" : "")).join(" + ") }))))),
+        h("tbody", null,
+          row("Profit per acre", (s) => h("div", null, h("div", { text: s.money ? inr(s.money.p10) + " to " + inr(s.money.p90) : "no price data" }), s.money ? h("span", { class: "lbl " + s.money.label, text: s.money.label }) : null)),
+          row("Crop labels", (s) => s.parts.map((p) => p.name.split(" (")[0] + ": " + p.label).join(" · ")),
+          row("Edible food per acre", (s) => s.edible_kg_acre.toLocaleString("en-IN") + " kg"),
+          row("Protein need met, per acre", (s) => ppl(s.people_acre.protein)),
+          row("Iron need met, per acre", (s) => ppl(s.people_acre.iron)),
+          row("Zinc need met, per acre", (s) => ppl(s.people_acre.zinc)),
+          row("Energy need met, per acre", (s) => ppl(s.people_acre.energy)),
+          row("Income per 1,000 ha", (s) => (s.per_1000_ha.income_lakh === null ? "no price data" : "₹" + s.per_1000_ha.income_lakh + " lakh")),
+          row("Edible food per 1,000 ha", (s) => s.per_1000_ha.food_tonnes.toLocaleString("en-IN") + " t"),
+          row("Protein need met, per 1,000 ha", (s) => ppl(s.per_1000_ha.people.protein)),
+          row("Iron need met, per 1,000 ha", (s) => ppl(s.per_1000_ha.people.iron)))))];
+      if (r.trade) {
+        const ch = r.trade.income_change_acre;
+        kids.push(h("p", { class: "dn" }, h("b", { text: "Trade-off per acre: " }),
+          (ch >= 0 ? "₹" + ch.toLocaleString("en-IN") + " more" : "₹" + Math.abs(ch).toLocaleString("en-IN") + " less") + " typical profit; protein for " +
+          (r.trade.protein_people_change_acre ?? "–") + " more people and iron for " + (r.trade.iron_people_change_acre ?? "–") + " more people."));
+      }
+      if (r.b_none) kids.push(h("div", { class: "note", text: r.b_none }));
+      kids.push(h("div", { class: "note", text: r.note + " Soil salt used: " + r.salt + " dS/m." }));
+      fsBody.replaceChildren(...kids);
+    }
+    share.addEventListener("change", loadFood);
+    share.addEventListener("input", () => (shareOut.textContent = share.value + "%"));
     async function load() {
       district = dSel.value; season = sSel.value;
+      loadFood();
       const cmp = await api(`/api/nutrition/compare?district_id=${district}&season=${season}`);
       const cell = (v) => (v === null ? "no data" : v + " people");
       cmpBox.querySelector(".in").replaceChildren(

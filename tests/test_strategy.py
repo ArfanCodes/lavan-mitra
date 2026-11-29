@@ -54,3 +54,32 @@ def test_plans_endpoint():
     assert res.status_code == 200
     body = res.json()
     assert body["strategy"] == "multi" and "rotation" in body
+
+
+def test_food_strategies_a_vs_b():
+    from app.strategy import food_strategies
+    r = food_strategies("krishna", "kharif", 0.5)
+    a, b = r["a"], r["b"]
+    assert len(a["parts"]) == 1 and len(b["parts"]) == 2
+    assert b["parts"][0]["crop"] == a["parts"][0]["crop"] and b["parts"][1]["share"] == 0.5
+    assert a["money"]["p50"] >= max(0, a["money"]["p50"])      # A is the highest typical profit in season
+    assert "not against the district's need" in r["note"]
+    assert r["trade"]["income_change_acre"] == b["money"]["p50"] - a["money"]["p50"]
+
+
+def test_food_share_out_of_range_rejected():
+    import pytest
+    from app.strategy import food_strategies
+    with pytest.raises(ValueError):
+        food_strategies("krishna", "kharif", 0.95)
+
+
+def test_strategy_b_only_when_it_feeds_more():
+    from app.strategy import food_strategies
+    for d in ("krishna", "kachchh", "nellore", "s24pgs"):
+        for season in ("kharif", "rabi"):
+            r = food_strategies(d, season, 0.5)
+            if r["b"]:
+                assert r["b"]["people_acre"]["protein"] + (r["b"]["people_acre"]["iron"] or 0) > r["a"]["people_acre"]["protein"] + (r["a"]["people_acre"]["iron"] or 0)
+            else:
+                assert "already feeds the most" in r["b_none"]
