@@ -37,6 +37,7 @@
     stop: '<rect x="7" y="7" width="10" height="10" rx="1"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
     home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
     leaf: '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/>',
     doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/>',
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
@@ -299,7 +300,7 @@
     const cur = (location.hash || "#home").slice(1).split("-")[0] || "home";
     for (const [id, key] of navItems()) menu.append(h("a", { href: "#" + id, class: cur === id ? "on" : null, "aria-current": cur === id ? "page" : null }, navLabel(key)));
     const who = $("#who"); who.replaceChildren();
-    if (!S.user) who.append(Lt("a", "nav_login", { class: "btn btn-o btn-s top-login", href: "#login" }));
+    if (!S.user) who.append(Lt("a", "sign_in", { class: "btn btn-p btn-s top-login", href: "#login" }));
     if (S.user) {
       const ROLE = { officer: "KVK officer", planner: "Planner", nutrition: "Nutrition", admin: "Administrator" };
       const initials = S.user.display_name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -412,83 +413,127 @@
   }
 
   // ================================================================== FARMER VIEWS
-  // Tilted cylinder carousel: cards sit on the inside of a slowly turning cylinder; drag to turn, hover to pause.
+  // Outward-curving carousel: the centre card is nearest and slightly larger; cards to either side turn and fall back,
+  // like the outside of a cylinder. Drag to turn, hover to pause. Only transform and opacity change, so it stays smooth.
   function carousel(cards) {
     const stage = h("div", { class: "cyl", role: "region", "aria-label": t("services") });
-    const ring = h("div", { class: "cyl-ring" });
-    const ring_cards = cards.concat(cards);   // two laps of cards so the band looks continuous
-    const els = ring_cards.map((c, j) => h("a", { class: "cyl-card", href: c.href, draggable: "false", "aria-label": t(c.key), "aria-hidden": j >= cards.length ? "true" : null },
-      c.img ? h("img", { src: c.img, alt: "", loading: "eager", decoding: "async", draggable: "false" })
-        : h("div", { class: "cyl-art " + (c.tone || "") }, icon(c.icon, "#fff", 54)),
+    const track = h("div", { class: "cyl-track" });
+    const els = cards.map((c) => h("a", { class: "cyl-card", href: c.href, draggable: "false", "aria-label": t(c.key) },
+      h("img", { src: c.img, alt: c.alt || "", loading: "eager", decoding: "async", draggable: "false" }),
       Lt("span", c.key, { class: "cyl-t" })));
-    ring.append(...els); stage.append(ring);
-    const n = els.length, step = 360 / n;
-    let angle = 0, speed = 7, paused = false, drag = null, moved = 0, last = performance.now(), raf = 0, R = 0, Z = 0, W = 0;
+    track.append(...els); stage.append(track);
+    const n = els.length;
+    let pos = 0, paused = false, drag = null, moved = 0, last = performance.now(), raf = 0, W = 0, cw = 260;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     function size() {
       W = stage.clientWidth;
-      const cw = W < 600 ? 170 : W < 1000 ? 230 : 270;
-      R = (n * (cw + (W < 600 ? 14 : 22))) / (2 * Math.PI);   // cylinder just big enough for the cards to sit side by side
-      Z = R * 0.8;
+      cw = W < 600 ? 178 : W < 1100 ? 240 : 290;
       stage.style.setProperty("--cw", cw + "px");
     }
     function frame(now) {
       const dt = Math.min(64, now - last) / 1000; last = now;
-      if (!paused && !drag && !reduce) angle -= speed * 0.6 * dt;
-      ring.style.transform = "translateZ(" + Z + "px) rotateX(-2deg) rotateZ(-3deg) rotateY(" + angle + "deg)";
+      if (!paused && !drag && !reduce) pos += 0.09 * dt;
       els.forEach((el, i) => {
-        let e = ((i * step + angle) % 360 + 540) % 360 - 180;
-        const show = Math.abs(e) < 66;
-        el.style.transform = "rotateY(" + (i * step) + "deg) translateZ(" + (-R) + "px)";
-        el.style.opacity = show ? String(Math.min(1, (66 - Math.abs(e)) / 16)) : "0";
+        let d = ((i - pos) % n + n) % n; if (d > n / 2) d -= n;
+        const ad = Math.abs(d), lim = Math.min(ad, 3.2);
+        const x = d * cw * 1.02;
+        const z = 110 - lim * 90;
+        const ry = Math.max(-58, Math.min(58, d * 20));
+        const y = lim * lim * 12;
+        const sc = Math.max(0.72, 1.05 - lim * 0.08);
+        const show = Math.abs(x) < W / 2 + cw && ad < n / 2 - 0.4;
+        el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px," + z.toFixed(1) + "px) rotateY(" + ry.toFixed(1) + "deg) scale(" + sc.toFixed(3) + ")";
+        el.style.zIndex = String(100 - Math.round(ad * 10));
+        el.style.opacity = show ? String(Math.max(0, Math.min(1, 1.6 - ad * 0.3))) : "0";
         el.style.visibility = show ? "visible" : "hidden";
-        el.tabIndex = show && i < cards.length ? 0 : -1;
+        el.tabIndex = show ? 0 : -1;
       });
       raf = requestAnimationFrame(frame);
     }
     stage.addEventListener("pointerenter", () => { paused = true; });
     stage.addEventListener("pointerleave", () => { paused = false; drag = null; });
-    stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, a: angle }; moved = 0; });
-    stage.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; moved = Math.max(moved, Math.abs(dx)); angle = drag.a + dx * 0.18; });
+    stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, p: pos }; moved = 0; });
+    stage.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; moved = Math.max(moved, Math.abs(dx)); pos = drag.p - dx / (cw * 1.02); });
     addEventListener("pointerup", () => { drag = null; });
     stage.addEventListener("click", (e) => { if (moved > 6) { e.preventDefault(); moved = 0; } }, true);
-    stage.addEventListener("focusin", (e) => {
-      const i = els.indexOf(e.target.closest(".cyl-card")); if (i >= 0) { paused = true; angle = -i * step; }
-    });
+    stage.addEventListener("focusin", (e) => { const i = els.indexOf(e.target.closest(".cyl-card")); if (i >= 0) { paused = true; pos = i; } });
     const ro = new ResizeObserver(size); ro.observe(stage);
     size(); raf = requestAnimationFrame(frame);
     S.stopCarousel = () => { cancelAnimationFrame(raf); ro.disconnect(); };
     return stage;
   }
 
+  // Districts covered: plain names grouped by state, and a small map that flies to the chosen state.
+  function coverageSection() {
+    const byState = new Map();
+    for (const d of S.meta.districts) { if (!byState.has(d.state_code)) byState.set(d.state_code, { name: d.state, ds: [] }); byState.get(d.state_code).ds.push(d); }
+    let sel = "all", map = null, focused = null;
+    const marks = {};
+    const tabs = h("div", { class: "cov-tabs", role: "tablist", "aria-label": t("coverage") });
+    const list = h("div", { class: "cov-list" });
+    const mapEl = h("div", { class: "cov-map", role: "region", "aria-label": t("coverage") });
+    function drawTabs() {
+      tabs.replaceChildren(...[["all", t("all_india")]].concat([...byState].map(([code, v]) => [code, v.name])).map(([code, name]) =>
+        h("button", { type: "button", role: "tab", "aria-selected": String(sel === code), onclick: () => { sel = code; drawTabs(); drawList(); fly(); } }, name)));
+    }
+    function drawList() {
+      list.replaceChildren(...[...byState].filter(([code]) => sel === "all" || sel === code).map(([code, v]) => h("div", { class: "cov-group" },
+        h("h3", { text: v.name }),
+        h("ul", null, v.ds.map((d) => h("li", null, h("button", { type: "button", class: "cov-name" + (focused === d.id ? " on" : ""), "data-id": d.id, onclick: () => focus(d.id, true) }, dName(d).split(" (")[0])))))));
+    }
+    function focus(id, pan) {
+      focused = id;
+      list.querySelectorAll(".cov-name").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
+      for (const [k, m] of Object.entries(marks)) m.setStyle({ fillColor: k === id ? "#F08A24" : "#146C3B", radius: k === id ? 10 : 7 });
+      if (map && pan && marks[id]) { map.flyTo(marks[id].getLatLng(), Math.max(map.getZoom(), 8), { duration: 0.7 }); marks[id].openTooltip(); }
+    }
+    function fly() {
+      if (!map) return;
+      const pts = S.meta.districts.filter((d) => sel === "all" || d.state_code === sel).map((d) => [d.lat, d.lon]);
+      map.flyToBounds(L.latLngBounds(pts).pad(sel === "all" ? 0.15 : 0.6), { duration: 0.8, maxZoom: 8 });
+    }
+    (async () => {
+      try {
+        await loadLeaflet();
+        map = L.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.25, attributionControl: true }).setView([18, 80], 4.5);
+        map.attributionControl.setPrefix(false);
+        L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 14, attribution: SAT_ATTR }).addTo(map);
+        for (const d of S.meta.districts) {
+          marks[d.id] = L.circleMarker([d.lat, d.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#146C3B", fillOpacity: 1 })
+            .addTo(map).bindTooltip(dName(d).split(" (")[0]).on("click", () => { if (sel !== "all" && d.state_code !== sel) { sel = d.state_code; drawTabs(); drawList(); } focus(d.id, false); });
+        }
+        setTimeout(() => { map.invalidateSize(); fly(); }, 80);
+      } catch (e) { mapEl.replaceChildren(h("div", { class: "note", text: t("error_generic") })); }
+    })();
+    drawTabs(); drawList();
+    return h("section", { class: "home-sec cov-sec" }, Lt("h2", "coverage"), tabs, h("div", { class: "cov-split" }, list, mapEl));
+  }
+
   ROUTES.home = async (v) => {
     const cards = [
-      { img: "/static/img/hero-1.jpg", key: "nav_advice", href: "#advice" },
-      { icon: "flask", tone: "t-green", key: "act_soil", href: "#home-soil" },
-      { img: "/tiles/sat/12/2970/1861.jpg", key: "see_satellite", href: "#advice" },
-      { icon: "chat", tone: "t-navy", key: "nav_ask", href: "#ask" },
-      { img: "/static/img/hero-2.jpg", key: "nav_report", href: "#report" },
-      { icon: "camera", tone: "t-teal", key: "upload_card", href: "#advice" },
-      { icon: "bell", tone: "t-saffron", key: "nav_notices", href: "#notices" },
-      { icon: "mic", tone: "t-violet", key: "langs_card", href: "#home-talk" },
+      { img: "/static/img/hero-1.jpg", key: "nav_advice", href: "#advice", alt: "A farmer harvesting rice" },
+      { img: "/static/img/c-soil.jpg", key: "act_soil", href: "#home-soil", alt: "A ploughed field ready for sowing, Nandyal, Andhra Pradesh" },
+      { img: "/tiles/sat/12/2970/1861.jpg", key: "see_satellite", href: "#advice", alt: "Satellite image of the Krishna delta" },
+      { img: "/static/img/c-officer.jpg", key: "nav_ask", href: "#ask", alt: "Farmers meeting under trees in West Bengal" },
+      { img: "/static/img/hero-2.jpg", key: "nav_report", href: "#report", alt: "A farmer drying paddy" },
+      { img: "/static/img/c-card.jpg", key: "upload_card", href: "#advice", alt: "A farmer ploughing with bullocks, Nandyal, Andhra Pradesh" },
+      { img: "/static/img/c-notices.jpg", key: "nav_notices", href: "#notices", alt: "A women farmers' group meeting, Maharashtra" },
+      { img: "/static/img/c-langs.jpg", key: "langs_card", href: "#home-talk", alt: "A jute farmer in flooded fields, West Bengal" },
     ];
     const talk = h("button", { class: "btn btn-p btn-lg hero-talk", type: "button", onclick: () => { if (S.startTalk) S.startTalk(); } }, icon("mic", "#fff", 22), Lt("span", "talk_to_mitra"));
     v.append(h("section", { class: "hero3" },
       Lt("h1", "home_title"), h("div", null, talk), carousel(cards),
-      h("p", { class: "hero-credit" }, "Photos: Nanditha Gogate, WELL Labs, ",
-        h("a", { href: "https://creativecommons.org/licenses/by-sa/4.0/", target: "_blank", rel: "noopener noreferrer", text: "CC BY-SA 4.0" }),
-        " · Satellite: Sentinel-2 cloudless 2021 by EOX")));
+      h("p", { class: "hero-credit" }, "Photos via Wikimedia Commons: Nanditha Gogate, WELL Labs; Lok Sangharsh Morcha Jalgaon; Shafi fotumcatcher (",
+        h("a", { href: "https://creativecommons.org/licenses/by-sa/4.0/", target: "_blank", rel: "noopener noreferrer", text: "CC BY-SA 4.0" }), "); P. Jeganathan (",
+        h("a", { href: "https://creativecommons.org/licenses/by-sa/3.0/", target: "_blank", rel: "noopener noreferrer", text: "CC BY-SA 3.0" }), "); BigZone Sonu (",
+        h("a", { href: "https://creativecommons.org/publicdomain/zero/1.0/", target: "_blank", rel: "noopener noreferrer", text: "CC0" }), "). Satellite: Sentinel-2 cloudless 2021 by EOX.")));
     const main = h("div", { class: "home-main" });
     const left = h("div", { class: "home-left" }), right = h("div", { class: "home-right" });
     main.append(left, right); v.append(main);
     assistant(left, "home");
     const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
     right.append(h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, Lt("h2", "notices_title"), Lt("a", "view_all", { href: "#notices" })), noticeList));
-    const byState = {};
-    for (const d of S.meta.districts) (byState[d.state] = byState[d.state] || []).push(d);
-    right.append(h("section", { class: "home-sec" }, Lt("h2", "coverage"),
-      h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] }))))))));
-    if (!S.user) right.append(h("p", { class: "staff-link" }, Lt("a", "staff_link", { href: "#login" })));
+    v.append(coverageSection());
     try {
       const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
       noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
@@ -596,8 +641,10 @@
     const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
       h("span", { class: "orb-ic" }, icon("mic", "#fff", 40)));
     const reflect = h("div", { class: "orb-reflect", "aria-hidden": "true" });
-    const doneBtn = h("button", { type: "button", class: "btn btn-o btn-s orb-done", hidden: true, onclick: () => orb.click() });
-    Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
+    const said = h("div", { class: "orb-said", "aria-live": "polite" });
+    const closeBtn = h("button", { type: "button", class: "orb-btn", onclick: () => { halt(); } }, icon("close", "#33404A", 22));
+    const micBtn = h("button", { type: "button", class: "orb-btn", onclick: () => { if (mode === "live") { manualStop = true; Voice.stop(); return; } halt(); fails = 0; noHear = 0; listen(session); } }, icon("mic", "#33404A", 22));
+    smoothLevel(orb, () => mode === "live");
     const panel = h("div", { class: "lb-form" });
 
     function row(k, label, val) { return h("div", { class: "vd" }, h("div", { class: "vd-l", text: label }), h("div", { class: "vd-v" + (val ? "" : " miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })); }
@@ -645,8 +692,12 @@
       orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
       if (m !== "live") orb.style.setProperty("--lvl", "0");
       status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking_tap" : "tap_to_talk");
-      doneBtn.hidden = !(m === "live" || m === "speaking");
-      doneBtn.replaceChildren(m === "live" ? t("done_talking") : t("stop_audio"));
+      orb.classList.toggle("orb-idle", m === "idle"); orb.classList.toggle("orb-listening", m === "live");
+      orb.classList.toggle("orb-thinking", m === "busy"); orb.classList.toggle("orb-speaking", m === "speaking");
+      closeBtn.setAttribute("aria-label", t("stop_audio")); micBtn.setAttribute("aria-label", m === "live" ? t("done_talking") : t("tap_to_talk"));
+      micBtn.classList.toggle("on", m === "live");
+      const lastMsg = f.chat[f.chat.length - 1];
+      said.textContent = m === "live" ? t("listening") : m === "busy" ? t("thinking") : lastMsg ? (lastMsg.key ? t(lastMsg.key) : lastMsg.text) : "";
     }
     // Stop listening and speaking now, and cancel whatever the assistant was about to do next.
     function halt() {
@@ -810,7 +861,7 @@
       listen(session);
     });
     v.append(h("div", { class: "card land-box vbox" + (where === "home" ? " solo" : "") },
-      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status, doneBtn)), panel));
+      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, said, status, h("div", { class: "orb-ctrls" }, closeBtn, micBtn))), panel));
     paint();
     if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(null, null, session); else listen(session); } }, 250); }
   }
@@ -1317,12 +1368,13 @@
     const status = h("div", { class: "vf-status", role: "status" });
     const line = h("div", { class: "vf-line", "aria-live": "polite" });
     const done = h("button", { type: "button", class: "btn btn-o btn-s", hidden: true, onclick: () => orb.click() });
-    Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
+    smoothLevel(orb, () => mode === "live");
     const live = (sid) => sid === session && document.body.contains(orb);
     function setMode(m) {
       mode = m;
       orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
-      if (m !== "live") orb.style.setProperty("--lvl", "0");
+      orb.classList.toggle("orb-idle", m === "idle"); orb.classList.toggle("orb-listening", m === "live");
+      orb.classList.toggle("orb-thinking", m === "busy"); orb.classList.toggle("orb-speaking", m === "speaking");
       orb.setAttribute("aria-label", t("tap_to_talk"));
       status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking_tap" : "fill_by_voice");
       done.hidden = !(m === "live" || m === "speaking");
@@ -1391,6 +1443,21 @@
     });
     setMode("idle");
     return h("div", { class: "vf-bar" }, orb, h("div", { class: "vf-text" }, status, line), done);
+  }
+  // Eases the microphone level into the orb every frame so it never jitters; stops when the orb leaves the page.
+  function smoothLevel(orb, isLive) {
+    let target = 0, cur = 0;
+    Voice.onLevel = (rms) => { target = Math.min(1, rms * 14); };
+    const step = () => {
+      if (!document.body.contains(orb) && cur === 0 && orb.isConnected === false && step.started) return;
+      step.started = true;
+      if (!isLive()) target = 0;
+      cur += (target - cur) * 0.18;
+      if (Math.abs(cur) < 0.002) cur = 0;
+      orb.style.setProperty("--lvl", cur.toFixed(3));
+      if (orb.isConnected || !step.started) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   const flashEl = (el) => { el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); };
   const spacedPhone = (p) => p.replace(/\D/g, "").split("").join(" ");

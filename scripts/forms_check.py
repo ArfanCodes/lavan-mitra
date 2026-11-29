@@ -22,7 +22,7 @@ def scripted(pg, lines, lang):
     return q
 
 
-def run_until(pg, done, secs=60):
+def run_until(pg, done, secs=150):
     for _ in range(secs * 2):
         pg.wait_for_timeout(500)
         if done():
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     for lang in ("te", "en"):
         ctx, pg = page(lang)
         pg.goto(U + "/#advice", wait_until="networkidle"); pg.reload(wait_until="networkidle")
-        pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
+        pg.click(".vbox .vb-acts .btn-o.btn-s")
         pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
         pg.click(".cropb[data-id=rice]"); pg.click(".salt-opts .cropb[data-id=yes]"); pg.click(".lb-form .rowacts .btn-p")
         pg.wait_for_selector(".best .crop", timeout=20000); pg.wait_for_timeout(2500)

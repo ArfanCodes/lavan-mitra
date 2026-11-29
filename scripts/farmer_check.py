@@ -6,7 +6,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": 17.70, "longitude": 83.25}, permissions=["geolocation"])
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-    pg.goto(U + "/#advice", wait_until="networkidle"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle"); pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
+    pg.goto(U + "/#advice", wait_until="networkidle"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle"); pg.click(".vbox .vb-acts .btn-o.btn-s")
     pg.click("text=Use my location"); pg.wait_for_timeout(2500)
     print("location ->", pg.input_value("#f-state"), pg.input_value("#f-district"))
     pg.select_option("#f-season", "kharif"); pg.click("button.cropb >> text=Cotton"); pg.click(".salt-opts .cropb[data-id=card]"); pg.fill("#f-soil", "3.5")

@@ -12,7 +12,7 @@ def flat(x, n=400):
 
 def run(pg, answer, soil=None):
     pg.goto(U + "/#advice"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle")
-    pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
+    pg.click(".vbox .vb-acts .btn-o.btn-s")
     pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
     pg.click(".cropb[data-id=rice]")
     pg.click(".lb-form .rowacts .btn-p"); print("  error with no salt answer:", pg.inner_text(".lb-form .err"))

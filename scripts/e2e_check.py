@@ -18,7 +18,7 @@ with sync_playwright() as p:
     page.on("console", lambda m: m.type == "error" and errors.append(f"console {page.url}: {m.text}"))
     # Farmer flow in Telugu
     page.goto(U + "/#advice"); page.evaluate("localStorage.setItem('ss_lang','te')"); page.reload(wait_until="networkidle")
-    page.click(".vbox .lb-form .rowacts .btn-o.btn-s"); page.wait_for_selector("#f-district")
+    page.click(".vbox .vb-acts .btn-o.btn-s"); page.wait_for_selector("#f-district")
     page.select_option("#f-state", "AP"); page.select_option("#f-district", "krishna"); page.select_option("#f-season", "kharif")
     page.click(".cropb[data-id=rice]"); page.click(".salt-opts .cropb[data-id=yes]"); page.click(".lb-form .rowacts .btn-p")
     page.wait_for_selector(".best .crop", timeout=20000)
@@ -27,7 +27,7 @@ with sync_playwright() as p:
     print("WHY te:", " ".join(page.inner_text(".why").split())[:200])
     # English, Sundarbans, rabi
     page.evaluate("localStorage.setItem('ss_lang','en')"); page.goto(U + "/#home"); page.goto(U + "/#advice"); page.reload(wait_until="networkidle")
-    page.click(".vbox .lb-form .rowacts .btn-o.btn-s"); page.wait_for_selector("#f-district")
+    page.click(".vbox .vb-acts .btn-o.btn-s"); page.wait_for_selector("#f-district")
     page.select_option("#f-state", "WB"); page.select_option("#f-district", "s24pgs"); page.select_option("#f-season", "rabi"); page.click(".cropb[data-id=rice]"); page.click(".salt-opts .cropb[data-id=unsure]"); page.click(".lb-form .rowacts .btn-p")
     page.wait_for_selector(".best .crop", timeout=20000); print("FARMER en s24 rabi:", text(page))
     for role, start in [("officer.krishna", "inbox"), ("planner", "planner"), ("nutrition", "nutrition"), ("admin", "admin")]:

@@ -31,7 +31,7 @@ with sync_playwright() as p:
     print("FARMER chat:", " || ".join(pg.locator(".msg").all_inner_texts()))
     print("FARMER details:", flat(pg.inner_text(".vdetails")), "| card:", flat(pg.inner_text(".soilvals")))
     # Fill the rest by hand and get advice, then request a soil test
-    pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
+    pg.click(".vbox .vb-acts .btn-o.btn-s")
     pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
     pg.click(".cropb[data-id=rice]")
     print("FARMER form salt answer:", pg.get_attribute(".salt-opts .cropb[data-id=card]", "aria-pressed"), "EC box:", pg.input_value("#f-soil"))
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     print("FARMER advice salt:", flat(pg.inner_text(".saltcard"), 160))
     # A test-based answer does not offer a new test; start again with salt signs = yes
     pg.goto(U + "/#advice"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle")
-    pg.click(".vbox .lb-form .rowacts .btn-o.btn-s")
+    pg.click(".vbox .vb-acts .btn-o.btn-s")
     pg.select_option("#f-state", "AP"); pg.select_option("#f-district", "krishna"); pg.select_option("#f-season", "kharif")
     pg.click(".cropb[data-id=rice]"); pg.click(".salt-opts .cropb[data-id=yes]"); pg.click(".lb-form .rowacts .btn-p"); pg.wait_for_selector(".reqcard", timeout=20000)
     pg.click(".reqcard .btn-p"); pg.fill("#st-village", "Pedana"); pg.fill("#st-phone", "9876512345"); pg.check("#st-consent")

@@ -90,7 +90,7 @@ EN = {
     "consent_no": "Okay. I will not share your number.", "consent_short": "Call back", "agreed": "Agreed",
     "go_status": "Opening your requests. Enter your reference number and the last 4 digits of your mobile.",
     "go_notices": "Here are the notices for your district.", "go_report": "Opening the harvest report.",
-    "talk": "Speak", "speaking_tap": "Speaking. Tap to stop.", "stop_audio": "Stop", "done_talking": "Done", "talk_to_mitra": "Talk to Lavan Mitra", "download_pdf": "Download PDF", "next_steps": "Next steps",
+    "talk": "Speak", "speaking_tap": "Speaking. Tap to stop.", "sign_in": "Sign in", "all_india": "All India", "stop_audio": "Stop", "done_talking": "Done", "talk_to_mitra": "Talk to Lavan Mitra", "download_pdf": "Download PDF", "next_steps": "Next steps",
     "pdf_disclaimer": "Advisory estimate from Lavan Mitra, not a Government of India document. Check with your agriculture officer before planting.",
     "fill_by_voice": "Tap and speak to fill this form", "shall_send": "Shall I send it?", "edit_then_send": "Okay. Change anything you want and press Send.",
     "ask_crop_report": "Which crop did you harvest?", "ask_yield": "How many quintals per acre did you harvest?", "langs_card": "Speak in 11 languages", "act_soil": "Book a soil test", "how_help": "What do you need?",
