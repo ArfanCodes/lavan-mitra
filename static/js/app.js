@@ -531,14 +531,7 @@
     const left = h("div", { class: "home-left" }), right = h("div", { class: "home-right" });
     main.append(left, right); v.append(main);
     assistant(left, "home");
-    const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
-    right.append(h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, Lt("h2", "notices_title"), Lt("a", "view_all", { href: "#notices" })), noticeList));
-    v.append(coverageSection());
-    try {
-      const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
-      noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
-        : [Lt("div", "no_notices", { class: "note" })]));
-    } catch (e) { noticeList.replaceChildren(Lt("div", "no_notices", { class: "note" })); }
+    right.append(coverageSection());
   };
 
   function stepper() {
@@ -864,7 +857,7 @@
       listen(session);
     });
     v.append(h("div", { class: "card land-box vbox" + (where === "home" ? " solo" : "") },
-      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, said, status, h("div", { class: "orb-ctrls" }, closeBtn, micBtn))), panel));
+      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, said, status, h("div", { class: "orb-ctrls" }, closeBtn, micBtn))), panel));
     paint();
     if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(null, null, session); else listen(session); } }, 250); }
   }

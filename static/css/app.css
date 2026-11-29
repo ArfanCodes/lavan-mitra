@@ -651,7 +651,7 @@ html,body{overflow-x:clip}
 .mast .who{margin-left:0}
 .top-login{white-space:nowrap;min-height:36px}
 @media (max-width:520px){.hdr-tools .ts{display:none}.hdr-tools select{max-width:110px}.brand .n1{font-size:11px}}
-body.signed-in .hdr-tools{margin-left:0}
+body.signed-in .hdr-tools{margin-left:auto}
 /* v25: full-width hero and outward carousel */
 .hero3{width:100vw;margin-left:calc(50% - 50vw);padding:26px 0 4px;text-align:center}
 .hero3 > h1,.hero3 > div{padding-inline:16px}
@@ -680,39 +680,14 @@ body.signed-in .hdr-tools{margin-left:0}
 /* v25: blue diffused voice orb */
 .vbox{border-radius:26px;box-shadow:0 10px 30px -12px rgba(11,37,69,.25)}
 .vbox .lb-voice{background:#fff}
-.orb-stage::before{display:none}
-.orb2{width:176px;height:176px;transform:scale(calc(1 + var(--lvl) * .18));transition:transform .06s linear}
-.orb2.orb-s{width:60px;height:60px}
-.orb-core{overflow:visible;isolation:auto;box-shadow:none;border-radius:50%;
-  background:radial-gradient(circle at 50% 46%,var(--orb-a) 0%,var(--orb-b) 42%,rgba(19,49,92,.55) 58%,rgba(19,49,92,0) 72%);filter:blur(3px)}
-.orb-core::before{inset:-26%;z-index:auto;border-radius:50%;background:radial-gradient(circle at 38% 36%,rgba(169,216,245,.95) 0%,rgba(95,168,230,.6) 34%,rgba(30,91,140,0) 68%);
-  filter:blur(18px);animation:orbdrift 9s ease-in-out infinite}
-.orb-core::after{inset:6%;border-radius:50%;background:radial-gradient(circle at 64% 66%,rgba(95,211,232,.75) 0%,rgba(95,211,232,0) 58%);filter:blur(10px);animation:orbdrift2 7s ease-in-out infinite}
-.orb-gloss,.orb-reflect{display:none}
-.orb-ic svg{opacity:.92}
-.orb2.orb-listening .orb-core{filter:blur(3px) brightness(1.15) saturate(1.2)}
-.orb2.orb-listening .orb-ic,.orb2.orb-thinking .orb-ic,.orb2.orb-speaking .orb-ic{opacity:0}
-.orb2.orb-thinking .orb-core::before{animation:orbswirl 2.4s linear infinite}
-.orb2.orb-thinking .orb-core::after{animation:orbswirl 3.2s linear infinite reverse}
-.orb2.orb-speaking{animation:orbtalk 1s ease-in-out infinite}
-.orb2.orb-idle{animation:orbidle 5s ease-in-out infinite}
-.orb2::after{border-color:transparent}
-.orb2.live::after{animation:orbring2 1.8s ease-out infinite}
-@keyframes orbdrift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(6%,-4%) scale(1.05)}66%{transform:translate(-5%,5%) scale(.97)}}
-@keyframes orbdrift2{0%,100%{transform:translate(0,0)}50%{transform:translate(-8%,-6%)}}
-@keyframes orbswirl{to{transform:rotate(360deg)}}
-@keyframes orbring2{0%{inset:-2px;border-color:rgba(95,168,230,.45)}100%{inset:-30px;border-color:rgba(95,168,230,0)}}
 .orb-said{max-width:30ch;margin:10px auto 0;text-align:center;font-size:17px;line-height:1.35;color:#1F2D3A;min-height:1.35em;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .orb-stage .vstatus{font-size:13px;font-weight:600;color:var(--muted);min-height:0;margin-top:4px}
 .orb-ctrls{display:flex;justify-content:space-between;width:100%;max-width:320px;margin-top:14px}
 .orb-btn{width:48px;height:48px;border-radius:50%;border:0;background:#EEF1F4;display:grid;place-items:center;cursor:pointer;transition:background .15s}
 .orb-btn:hover{background:#E2E7EC}
-.orb-btn.on{background:var(--orb-b)}
+.orb-btn.on{background:var(--green)}
 .orb-btn.on svg{stroke:#fff}
-.talk-orb{border:0;background:radial-gradient(circle at 45% 42%,var(--orb-a) 0%,var(--orb-b) 55%,rgba(19,49,92,.0) 75%);box-shadow:0 0 18px 4px rgba(95,168,230,.55);position:relative}
-.talk-orb::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(169,216,245,.9),rgba(95,168,230,0) 65%);filter:blur(6px);z-index:-1}
-@media (prefers-reduced-motion:reduce){.orb2,.orb-core::before,.orb-core::after,.orb2.live::after{animation:none!important}.orb2{transition:none}}
 .vbox .chat:has(> .msg:only-child){display:none}
 .vbox .orb-stage{padding-top:34px;padding-bottom:6px}
 
@@ -734,3 +709,14 @@ body.signed-in .hdr-tools{margin-left:0}
 .bg-steps{margin:0;padding-left:20px;display:grid;gap:12px}
 .bg-steps ul{margin:4px 0 0;padding-left:18px;font-size:14px;display:grid;gap:3px}
 .bg-steps p{margin:2px 0}
+
+/* v27: signed-in header puts the menu on its own row; the map sits beside the assistant */
+body.signed-in .brand .n3{display:none}
+@media (min-width:1100px){
+  body.signed-in .mast .mast-row{flex-wrap:wrap;row-gap:0}
+  body.signed-in .mainnav{order:10;flex:1 0 100%;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+  body.signed-in .mainnav .menu{overflow-x:auto;scrollbar-width:none}
+}
+.home-right .cov-sec{margin-top:0}
+.home-right .cov-split{grid-template-columns:minmax(0,1fr)}
+.home-right .cov-map{order:-1;height:300px}
