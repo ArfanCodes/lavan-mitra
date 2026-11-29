@@ -299,6 +299,7 @@
     const cur = (location.hash || "#home").slice(1).split("-")[0] || "home";
     for (const [id, key] of navItems()) menu.append(h("a", { href: "#" + id, class: cur === id ? "on" : null, "aria-current": cur === id ? "page" : null }, navLabel(key)));
     const who = $("#who"); who.replaceChildren();
+    if (!S.user) who.append(Lt("a", "nav_login", { class: "btn btn-o btn-s top-login", href: "#login" }));
     if (S.user) {
       const ROLE = { officer: "KVK officer", planner: "Planner", nutrition: "Nutrition", admin: "Administrator" };
       const initials = S.user.display_name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -350,6 +351,9 @@
       }, { passive: true });
     }
     document.addEventListener("focusin", (e) => { if (e.target.closest && e.target.closest("#dock")) show(); });
+    // The footer has every link, so the bar steps aside whenever the footer is on screen.
+    const foot = document.querySelector("footer");
+    if (foot && window.IntersectionObserver) new IntersectionObserver((es) => document.body.classList.toggle("footer-in", es[0].isIntersecting)).observe(foot);
   }
   function setupNavToggle() {
     const btn = $("#navtoggle"), nav = $("#mainnav");

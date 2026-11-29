@@ -584,3 +584,10 @@ tr.hl td{background:var(--green-l)}
 .th-sort{font-weight:700;color:inherit;text-decoration:none}
 .th-sort.on{text-decoration:underline}
 .gaps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:#33404A}
+/* v23: bar steps aside for the footer; sign-in in the header */
+body.footer-in .dock{transform:translateY(130%);opacity:0;pointer-events:none}
+@media (min-width:720px){body.footer-in .dock{transform:translate(-50%,150%)}}
+body.footer-in .dock-hint{display:none!important}
+body.farmer footer{padding-bottom:0}
+.top-login{white-space:nowrap}
+body.farmer .mast-row{display:flex;align-items:center;justify-content:space-between}
