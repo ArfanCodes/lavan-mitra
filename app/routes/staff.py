@@ -318,7 +318,53 @@ def region_state(code: str, season: str = "kharif", user: dict = Depends(securit
 def region_district(did: str, season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
     if did not in load_data()["districts"]:
         raise HTTPException(status_code=400, detail="Unknown district")
-    return _engine(reg.district_view, did, _season(season))
+    out = _engine(reg.district_view, did, _season(season))
+    c = _field_counts().get(did, {})
+    out["field"] = {"requested": c.get("requested", 0), "visit_scheduled": c.get("visit_scheduled", 0), "sample_collected": c.get("sample_collected", 0),
+                    "results_ready": c.get("results_ready", 0), "open_questions": c.get("open_questions", 0)}
+    return out
+
+
+def _field_counts() -> dict:
+    """Soil test requests by stage and open farmer questions, per district, from this portal's own records."""
+    out: dict = {}
+    for r in db.query("SELECT district_id, status, COUNT(*) AS n FROM soil_tests GROUP BY district_id, status"):
+        out.setdefault(r["district_id"], {})[r["status"]] = r["n"]
+    for r in db.query("SELECT district_id, COUNT(*) AS n FROM questions WHERE status = 'open' GROUP BY district_id"):
+        out.setdefault(r["district_id"], {})["open_questions"] = r["n"]
+    return out
+
+
+@router.get("/regions/planning")
+def region_planning(season: str = "kharif", user: dict = Depends(security.require_roles(*STAFF))):
+    """Field intervention ranking for covered districts. Severity = district salinity estimate (ECe / 12, capped at 1);
+    agricultural dependence = state net sown area / geographical area (ASG 2022-23); pending work = open soil-test
+    requests and open questions, scaled to the busiest district. Score = 50% severity + 30% dependence + 20% pending work.
+    The weights are this portal's choice and are shown on the page."""
+    season = _season(season)
+    data = load_data()
+    states = {st["code"]: st for st in reg.regions()["states"]}
+    counts = _field_counts()
+    rows = []
+    for did in data["district_order"]:
+        d = data["districts"][did]
+        st = states.get(d["state_code"])
+        c = counts.get(did, {})
+        pending = c.get("requested", 0) + c.get("visit_scheduled", 0) + c.get("sample_collected", 0)
+        rows.append({"id": did, "name": d["name"], "state": d["state"], "state_code": d["state_code"], "lat": d["lat"], "lon": d["lon"],
+                     "ece": d["salinity"]["ece"], "confidence": d["salinity"]["confidence"],
+                     "dependence": round(st["land_kha"]["net_sown"] / st["land_kha"]["geo"], 3) if st else None,
+                     "tests": {"requested": c.get("requested", 0), "visit_scheduled": c.get("visit_scheduled", 0),
+                               "sample_collected": c.get("sample_collected", 0), "results_ready": c.get("results_ready", 0)},
+                     "pending": pending, "open_questions": c.get("open_questions", 0), "best": reg._best(did, season)})
+    top = max([r["pending"] + r["open_questions"] for r in rows] + [1])
+    for r in rows:
+        sev = min(1.0, r["ece"] / 12.0)
+        work = (r["pending"] + r["open_questions"]) / top
+        r["parts"] = {"severity": round(sev, 2), "dependence": r["dependence"], "work": round(work, 2)}
+        r["score"] = round(100 * (0.5 * sev + 0.3 * (r["dependence"] or 0) + 0.2 * work))
+    rows.sort(key=lambda r: -r["score"])
+    return {"rows": rows, "weights": {"severity": 0.5, "dependence": 0.3, "work": 0.2}}
 
 
 @router.get("/regions/schemes")

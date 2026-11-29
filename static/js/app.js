@@ -80,7 +80,7 @@
   }
   const cropName = (id) => t("crop_" + id);
   // An element whose text is a translation key: setLang() updates it when the language changes (for example by voice).
-  const L = (tag, key, props) => h(tag, Object.assign({}, props || {}, { "data-i18n": key, text: t(key) }));
+  const Lt = (tag, key, props) => h(tag, Object.assign({}, props || {}, { "data-i18n": key, text: t(key) }));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   function haversine(a1, o1, a2, o2) {
     const r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
@@ -416,7 +416,7 @@
     const els = ring_cards.map((c, j) => h("a", { class: "cyl-card", href: c.href, draggable: "false", "aria-label": t(c.key), "aria-hidden": j >= cards.length ? "true" : null },
       c.img ? h("img", { src: c.img, alt: "", loading: "eager", decoding: "async", draggable: "false" })
         : h("div", { class: "cyl-art " + (c.tone || "") }, icon(c.icon, "#fff", 54)),
-      L("span", c.key, { class: "cyl-t" })));
+      Lt("span", c.key, { class: "cyl-t" })));
     ring.append(...els); stage.append(ring);
     const n = els.length, step = 360 / n;
     let angle = 0, speed = 7, paused = false, drag = null, moved = 0, last = performance.now(), raf = 0, R = 0, Z = 0, W = 0;
@@ -468,9 +468,9 @@
       { icon: "bell", tone: "t-saffron", key: "nav_notices", href: "#notices" },
       { icon: "mic", tone: "t-violet", key: "langs_card", href: "#home-talk" },
     ];
-    const talk = h("button", { class: "btn btn-p btn-lg hero-talk", type: "button", onclick: () => { if (S.startTalk) S.startTalk(); } }, icon("mic", "#fff", 22), L("span", "talk_to_mitra"));
+    const talk = h("button", { class: "btn btn-p btn-lg hero-talk", type: "button", onclick: () => { if (S.startTalk) S.startTalk(); } }, icon("mic", "#fff", 22), Lt("span", "talk_to_mitra"));
     v.append(h("section", { class: "hero3" },
-      L("h1", "home_title"), h("div", null, talk), carousel(cards),
+      Lt("h1", "home_title"), h("div", null, talk), carousel(cards),
       h("p", { class: "hero-credit" }, "Photos: Nanditha Gogate, WELL Labs, ",
         h("a", { href: "https://creativecommons.org/licenses/by-sa/4.0/", target: "_blank", rel: "noopener noreferrer", text: "CC BY-SA 4.0" }),
         " · Satellite: Sentinel-2 cloudless 2021 by EOX")));
@@ -479,39 +479,39 @@
     main.append(left, right); v.append(main);
     assistant(left, "home");
     const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
-    right.append(h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, L("h2", "notices_title"), L("a", "view_all", { href: "#notices" })), noticeList));
+    right.append(h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, Lt("h2", "notices_title"), Lt("a", "view_all", { href: "#notices" })), noticeList));
     const byState = {};
     for (const d of S.meta.districts) (byState[d.state] = byState[d.state] || []).push(d);
-    right.append(h("section", { class: "home-sec" }, L("h2", "coverage"),
+    right.append(h("section", { class: "home-sec" }, Lt("h2", "coverage"),
       h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] }))))))));
-    if (!S.user) right.append(h("p", { class: "staff-link" }, L("a", "staff_link", { href: "#login" })));
+    if (!S.user) right.append(h("p", { class: "staff-link" }, Lt("a", "staff_link", { href: "#login" })));
     try {
       const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
       noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
-        : [L("div", "no_notices", { class: "note" })]));
-    } catch (e) { noticeList.replaceChildren(L("div", "no_notices", { class: "note" })); }
+        : [Lt("div", "no_notices", { class: "note" })]));
+    } catch (e) { noticeList.replaceChildren(Lt("div", "no_notices", { class: "note" })); }
   };
 
   function stepper() {
     const onAdvice = S.f.step === 4;
     return h("div", { class: "steps two", "aria-label": "Progress" },
-      onAdvice ? L("button", "step_land", { type: "button", class: "done", onclick: () => { S.f.step = 1; S.f.advice = null; route(); } })
-        : L("div", "step_land", { class: "on", "aria-current": "step" }),
-      L("div", "step_advice", { class: onAdvice ? "on" : null, "aria-current": onAdvice ? "step" : null }));
+      onAdvice ? Lt("button", "step_land", { type: "button", class: "done", onclick: () => { S.f.step = 1; S.f.advice = null; route(); } })
+        : Lt("div", "step_land", { class: "on", "aria-current": "step" }),
+      Lt("div", "step_advice", { class: onAdvice ? "on" : null, "aria-current": onAdvice ? "step" : null }));
   }
   function backBar() {
     const f = S.f;
     return h("div", { class: "backbar" }, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
       if (f.step <= 1) { location.hash = "#home"; return; }
       f.step = 1; f.advice = null; route();
-    } }, "← ", L("span", "back")));
+    } }, "← ", Lt("span", "back")));
   }
 
   ROUTES.advice = async (v) => {
     const f = S.f;
     if (f.step === 3) f.step = 4;
     if (f.step === 4 && !(f.district && f.crop && f.season && f.salt)) f.step = 1;
-    v.append(backBar(), h("div", { class: "secHead" }, L("h1", "nav_advice")), stepper());
+    v.append(backBar(), h("div", { class: "secHead" }, Lt("h1", "nav_advice")), stepper());
     if (f.step === 2) return adviceStep2(v);
     if (f.step === 4) return adviceStep4(v);
     return assistant(v, "advice");
@@ -1158,9 +1158,9 @@
     let pdfCache = null;
     const makePdf = async () => (pdfCache = pdfCache || await advicePdf(pdfData(res, best, cur, list, f, seedDd.textContent, buyerDd.textContent)));
     const saveBlob = (blob) => { const u = URL.createObjectURL(blob); const a = h("a", { href: u, download: "lavan-mitra-advice.pdf" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
-    const pdfBtn = L("button", "download_pdf", { class: "btn btn-o", type: "button" });
+    const pdfBtn = Lt("button", "download_pdf", { class: "btn btn-o", type: "button" });
     pdfBtn.addEventListener("click", async () => { pdfBtn.disabled = true; try { saveBlob(await makePdf()); } catch (e) { toast(t("error_generic")); } pdfBtn.disabled = false; });
-    const shareBtn = L("button", "share", { class: "btn btn-o", type: "button" });
+    const shareBtn = Lt("button", "share", { class: "btn btn-o", type: "button" });
     shareBtn.addEventListener("click", async () => {
       shareBtn.disabled = true;
       try {
@@ -1389,11 +1389,11 @@
 
   ROUTES.ask = (v) => {
     const f = S.f;
-    v.append(h("div", { class: "secHead" }, L("h1", "ask_title")));
+    v.append(h("div", { class: "secHead" }, Lt("h1", "ask_title")));
     const q = h("textarea", { id: "q-text", maxlength: "1000" });
     const phone = h("input", { id: "q-phone", type: "tel", inputmode: "numeric", autocomplete: "tel", maxlength: "13", placeholder: "98XXXXXX10" });
     const dSel = h("select", { id: "q-district" });
-    dSel.append(L("option", "choose_district", { value: "" }));
+    dSel.append(Lt("option", "choose_district", { value: "" }));
     for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, dName(d)));
     const consent = h("input", { type: "checkbox", id: "q-consent" });
     const err = h("div", { class: "err", role: "alert" });
@@ -1437,10 +1437,10 @@
       submit: () => form.requestSubmit(),
     });
     const form = h("form", { class: "card form", novalidate: true }, bar,
-      h("div", null, L("label", "district", { for: "q-district" }), dSel),
-      h("div", null, L("label", "type_question", { for: "q-text" }), h("div", { class: "row", style: "margin-bottom:8px" }, mic, state), q),
-      h("div", null, L("label", "phone", { for: "q-phone" }), phone),
-      h("label", { class: "check", for: "q-consent" }, consent, L("span", "consent_text")),
+      h("div", null, Lt("label", "district", { for: "q-district" }), dSel),
+      h("div", null, Lt("label", "type_question", { for: "q-text" }), h("div", { class: "row", style: "margin-bottom:8px" }, mic, state), q),
+      h("div", null, Lt("label", "phone", { for: "q-phone" }), phone),
+      h("label", { class: "check", for: "q-consent" }, consent, Lt("span", "consent_text")),
       err, h("div", null, send));
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); err.textContent = "";
@@ -1545,12 +1545,12 @@
   };
 
   ROUTES.report = (v) => {
-    v.append(h("div", { class: "secHead" }, L("h1", "report_title")));
-    const dSel = h("select", { id: "r-district" }, L("option", "choose_district", { value: "" })); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, dName(d)));
+    v.append(h("div", { class: "secHead" }, Lt("h1", "report_title")));
+    const dSel = h("select", { id: "r-district" }, Lt("option", "choose_district", { value: "" })); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, dName(d)));
     dSel.value = S.f.district || "";
-    const cSel = h("select", { id: "r-crop" }, L("option", "choose_crop", { value: "" })); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
+    const cSel = h("select", { id: "r-crop" }, Lt("option", "choose_crop", { value: "" })); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
     cSel.value = S.f.crop || "";
-    const sSel = h("select", { id: "r-season" }, L("option", "choose_season", { value: "" }), L("option", "kharif", { value: "kharif" }), L("option", "rabi", { value: "rabi" }));
+    const sSel = h("select", { id: "r-season" }, Lt("option", "choose_season", { value: "" }), Lt("option", "kharif", { value: "kharif" }), Lt("option", "rabi", { value: "rabi" }));
     sSel.value = S.f.season || "";
     const year = h("input", { id: "r-year", type: "number", min: "2020", max: "2030", value: String(new Date().getFullYear()) });
     const yq = h("input", { id: "r-yield", type: "number", min: "0", max: "500", step: "0.1" });
@@ -1582,15 +1582,15 @@
       submit: () => form.requestSubmit(),
     });
     const form = h("form", { class: "card form two", novalidate: true }, h("div", { class: "span2" }, bar),
-      h("div", null, L("label", "district", { for: "r-district" }), dSel),
-      h("div", null, L("label", "crop", { for: "r-crop" }), cSel),
-      h("div", null, L("label", "season", { for: "r-season" }), sSel),
-      h("div", null, L("label", "year", { for: "r-year" }), year),
-      h("div", null, L("label", "yield_q", { for: "r-yield" }), yq),
-      h("div", null, L("label", "ref_code", { for: "r-ref" }), ref),
-      h("fieldset", { style: "border:0;padding:0;margin:0" }, L("legend", "problems", { style: "font-weight:600" }),
-        h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, probs.map((p, i) => h("label", { class: "check", for: "p-" + p }, boxes[i], L("span", "prob_" + p))))),
-      err, h("div", null, L("button", "submit", { class: "btn btn-p", type: "submit" })));
+      h("div", null, Lt("label", "district", { for: "r-district" }), dSel),
+      h("div", null, Lt("label", "crop", { for: "r-crop" }), cSel),
+      h("div", null, Lt("label", "season", { for: "r-season" }), sSel),
+      h("div", null, Lt("label", "year", { for: "r-year" }), year),
+      h("div", null, Lt("label", "yield_q", { for: "r-yield" }), yq),
+      h("div", null, Lt("label", "ref_code", { for: "r-ref" }), ref),
+      h("fieldset", { style: "border:0;padding:0;margin:0" }, Lt("legend", "problems", { style: "font-weight:600" }),
+        h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, probs.map((p, i) => h("label", { class: "check", for: "p-" + p }, boxes[i], Lt("span", "prob_" + p))))),
+      err, h("div", null, Lt("button", "submit", { class: "btn btn-p", type: "submit" })));
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); err.textContent = "";
       if (!dSel.value) { err.textContent = t("need_district"); dSel.focus(); return; }
@@ -2185,7 +2185,12 @@
     const sat = L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 16, attribution: SAT_ATTR, keepBuffer: 4, updateWhenZooming: false });
     const streets = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 16, attribution: "© OpenStreetMap contributors" });
     (opts.start === "map" ? streets : sat).addTo(map);
-    L.control.layers({ [t("satellite")]: sat, [t("map")]: streets }, null, { collapsed: false, position: "topright" }).addTo(map);
+    const overlays = {};
+    if (opts.salt) {
+      map.saltLayer = L.tileLayer("/tiles/salt/{z}/{x}/{y}.png", { minZoom: 3, maxNativeZoom: 12, maxZoom: 16, opacity: 0.9, attribution: "Salt-affected soils © NRSC/ISRO, Bhuvan" }).addTo(map);
+      overlays["Salt-affected soils (NRSC)"] = map.saltLayer;
+    }
+    L.control.layers({ [t("satellite")]: sat, [t("map")]: streets }, overlays, { collapsed: false, position: "topright" }).addTo(map);
     L.control.scale({ metric: true, imperial: false }).addTo(map);
     if (opts.marker) L.circleMarker([lat, lon], { radius: 9, color: "#F08A24", weight: 3, fillOpacity: 0.15 }).addTo(map);
     setTimeout(() => map.invalidateSize(), 60);
@@ -2240,32 +2245,93 @@
       } catch (e) { body.replaceChildren(h("div", { class: "disc", text: e.message })); }
     }
 
+    const LAYERS = {
+      salt: ["Salt-affected soils (NRSC map)", "Official mapped salt-affected soil polygons from NRSC/ISRO (Bhuvan layer CSALTALAND). Colours are the classes as published by NRSC; see the legend. Survey mapping, not a model; mapping year and scale vary by area."],
+      saline: ["Saline land, state totals", "One figure per state (thousand ha), shown at the state's centre. NRSA and Associates (1996) via Kumar and Sharma (2020). No georeferenced saline map below state level is used here."],
+      sodic: ["Sodic land, state totals", "One figure per state (thousand ha), shown at the state's centre. NRSA and Associates (1996) via Kumar and Sharma (2020). No georeferenced sodic map is available to this portal."],
+      underused: ["Underused farmland, state totals", "Current fallow + other fallow + cultivable waste land, thousand ha. Agricultural Statistics at a Glance 2024-25, Table 4.5 (2022-23)."],
+      tests: ["Soil tests and pending inspections", "Soil test requests recorded in this portal: results sent and still pending (requested, visit fixed or sample at the lab). National Soil Health Card records are not connected."],
+      crops: ["Crop opportunity (model)", "Best in-season crop from this portal's model for each covered district. Model output, not a measurement."],
+      priority: ["Field intervention priority (model)", "Model ranking for covered districts: 50% salinity severity, 30% agricultural dependence of the state, 20% pending soil tests and questions. Weights are this portal's choice."],
+    };
     async function drawIndia() {
       drawCrumbs();
-      const [d, m] = await Promise.all([api("/api/regions/india"), api("/api/regions/schemes?season=" + RG.season)]);
-      const mapEl = h("div", { id: "map", role: "region", "aria-label": "Salt-affected land by state" });
-      const tb = h("tbody", null, d.states.map((st) => h("tr", { tabindex: "0", style: "cursor:pointer", onclick: () => go("state", { state: st.code }), onkeydown: (e) => e.key === "Enter" && go("state", { state: st.code }) },
-        h("td", null, h("b", { text: st.name }), st.covered_districts ? h("div", { class: "note", text: st.covered_districts + " district" + (st.covered_districts > 1 ? "s" : "") + " with crop detail" }) : null),
-        h("td", { class: "r num", text: Math.round(st.salt_kha.saline).toLocaleString("en-IN") }), h("td", { class: "r num", text: Math.round(st.salt_kha.sodic).toLocaleString("en-IN") }),
-        h("td", { class: "r num" }, h("b", { text: Math.round(st.salt_kha.total).toLocaleString("en-IN") })),
-        h("td", { class: "r num", text: st.salt_share_of_area_pct + "%" }),
-        h("td", { class: "r num", text: Math.round(st.underused.kha).toLocaleString("en-IN") + " (" + st.underused.share_of_agri_land_pct + "%)" }))));
+      const [d, m, plan] = await Promise.all([api("/api/regions/india"), api("/api/regions/schemes?season=" + RG.season), api("/api/regions/planning?season=" + RG.season)]);
+      RG.layer = RG.layer || "salt";
+      const mapEl = h("div", { id: "map", role: "region", "aria-label": "Salt-affected land map of India" });
+      const legend = h("div", { class: "map-legend" });
+      const layerSel = h("select", { id: "rg-layer", "aria-label": "Map layer" }, Object.entries(LAYERS).map(([k, [name]]) => h("option", { value: k, selected: RG.layer === k ? true : null }, name)));
+      const reset = h("button", { class: "btn btn-o btn-s", type: "button" }, "Reset to India");
+      // state table with sorting and the last opened state highlighted
+      let sortKey = RG.sortKey || "total";
+      const tb = h("tbody");
+      const sorters = { total: (s1) => -s1.salt_kha.total, share: (s1) => -s1.salt_share_of_area_pct, sodic: (s1) => -s1.salt_kha.sodic, underused: (s1) => -s1.underused.kha };
+      function drawTable() {
+        const rows = d.states.slice().sort((a1, b1) => sorters[sortKey](a1) - sorters[sortKey](b1));
+        tb.replaceChildren(...rows.map((st) => h("tr", { tabindex: "0", class: RG.lastState === st.code ? "hl" : null, style: "cursor:pointer", onclick: () => { RG.lastState = st.code; go("state", { state: st.code }); }, onkeydown: (e) => e.key === "Enter" && go("state", { state: st.code }) },
+          h("td", null, h("b", { text: st.name }), st.covered_districts ? h("div", { class: "note", text: st.covered_districts + " district" + (st.covered_districts > 1 ? "s" : "") + " with crop detail" }) : null),
+          h("td", { class: "r num", text: Math.round(st.salt_kha.saline).toLocaleString("en-IN") }), h("td", { class: "r num", text: Math.round(st.salt_kha.sodic).toLocaleString("en-IN") }),
+          h("td", { class: "r num" }, h("b", { text: Math.round(st.salt_kha.total).toLocaleString("en-IN") })),
+          h("td", { class: "r num", text: st.salt_share_of_area_pct + "%" }),
+          h("td", { class: "r num", text: Math.round(st.underused.kha).toLocaleString("en-IN") + " (" + st.underused.share_of_agri_land_pct + "%)" }))));
+      }
+      const sortBtn = (k, label) => h("button", { type: "button", class: "linkbtn th-sort" + (sortKey === k ? " on" : ""), onclick: (e) => { sortKey = RG.sortKey = k; drawTable(); e.currentTarget.closest("tr").querySelectorAll(".th-sort").forEach((x) => x.classList.toggle("on", x === e.currentTarget)); } }, label);
+      drawTable();
+      const prioBody = h("tbody", null, plan.rows.map((r, i) => h("tr", { tabindex: "0", style: "cursor:pointer", onclick: () => go("district", { state: r.state_code, district: r.id }) },
+        h("td", { class: "num", text: String(i + 1) }),
+        h("td", null, h("b", { text: r.name }), h("div", { class: "note", text: r.state })),
+        h("td", { class: "r num", text: r.ece + " dS/m · " + r.confidence }),
+        h("td", { class: "r num", text: Math.round((r.dependence || 0) * 100) + "%" }),
+        h("td", { class: "r num", text: r.tests.results_ready + " / " + r.pending }),
+        h("td", { class: "r num", text: String(r.open_questions) }),
+        h("td", null, r.best ? r.best.name : "–"),
+        h("td", { class: "r num" }, h("b", { text: String(r.score) })))));
       body.replaceChildren(
         h("div", { class: "summary-line" }, h("b", { text: kha(d.salt_kha.total) }), " salt-affected · ", kha(d.salt_kha.saline), " saline · ", kha(d.salt_kha.sodic), " sodic · projected " + d.projected_2050_mha + " M ha by 2050"),
-        mapEl,
-        h("div", { class: "legend" }, h("span", { text: "Circle size: salt-affected area. Tap a state to open it." })),
+        h("div", { class: "map-bar" }, h("label", { for: "rg-layer", text: "Layer" }), layerSel, reset),
+        mapEl, legend,
         h("div", { class: "panel" }, h("h3", { text: "States (thousand hectares)" }), h("div", { class: "in" },
-          h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, ["State", "Saline", "Sodic", "Total salt-affected", "Share of state area", "Underused farmland (fallow + cultivable waste)"].map((x, i) => h("th", { class: i ? "r" : null, text: x })))), tb)),
+          h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null,
+            h("th", { text: "State" }), h("th", { class: "r", text: "Saline" }), h("th", { class: "r" }, sortBtn("sodic", "Sodic")),
+            h("th", { class: "r" }, sortBtn("total", "Total salt-affected")), h("th", { class: "r" }, sortBtn("share", "Share of state area")),
+            h("th", { class: "r" }, sortBtn("underused", "Underused farmland")))), tb)),
           h("div", { class: "note", style: "margin-top:8px", text: d.notes.salt + " " + d.notes.land + " " + d.notes.underused }))),
-        schemeMatrix(m));
-      const map = await satMap(mapEl, 22, 80, 4.4).catch(() => null);
-      if (map) {
-        const mx = Math.max(...d.states.map((s2) => s2.salt_kha.total));
-        for (const st of d.states) {
-          L.circleMarker([st.lat, st.lon], { radius: 6 + 26 * Math.sqrt(st.salt_kha.total / mx), color: "#F08A24", weight: 2, fillColor: "#F08A24", fillOpacity: 0.35 })
-            .addTo(map).bindTooltip(st.name + ": " + kha(st.salt_kha.total)).on("click", () => go("state", { state: st.code }));
+        h("div", { class: "panel" }, h("h3", null, h("span", { text: "Field intervention priority" }), h("span", { class: "badge", text: "Model ranking" })), h("div", { class: "in stack" },
+          h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, ["#", "District", "Salinity estimate", "State land sown", "Tests: results / pending", "Open questions", "Crop opportunity", "Score"].map((x, i) => h("th", { class: i > 1 && i !== 6 ? "r" : null, text: x })))), prioBody)),
+          h("div", { class: "note", text: "Score = 50% salinity severity (district estimate ÷ 12 dS/m) + 30% agricultural dependence (state net sown area ÷ geographical area) + 20% pending soil tests and open questions in this portal. The weights are this portal's choice; resources available on the ground are not in our data." }))),
+        schemeMatrix(m),
+        h("div", { class: "panel" }, h("h3", { text: "Not available in this portal yet" }), h("div", { class: "in" }, h("ul", { class: "gaps" },
+          h("li", { text: "Number of farmers and plots affected: district holdings data (Agricultural Census) is not loaded, so no count is shown." }),
+          h("li", { text: "Trend over time: only single-year state totals and the 2050 projection are sourced. The ISRIC global salinity maps (1986 to 2016) exist, but their class codes are not defined in the public metadata, so they are not used." }),
+          h("li", { text: "Sodic soils below state level, and NGO programmes by region: no verified source is connected." })))));
+      const map = await satMap(mapEl, 22, 80, 4.4, { salt: true }).catch((e) => { console.error("map", e); return null; });
+      if (!map) return;
+      let marks = L.layerGroup().addTo(map);
+      const mxOf = (f) => Math.max(...d.states.map(f), 1);
+      const label = (lat, lon, text, sub, onClick, tone) => L.marker([lat, lon], { icon: L.divIcon({ className: "map-lbl" + (tone ? " " + tone : ""), html: "", iconSize: null }), keyboard: true, title: text })
+        .on("add", (e) => { const el = e.target.getElement(); el.replaceChildren(h("b", { text }), sub ? h("span", { text: sub }) : ""); })
+        .on("click", onClick);
+      function drawLayer() {
+        marks.clearLayers();
+        const k = RG.layer;
+        if (map.saltLayer) { if (k === "salt") map.saltLayer.addTo(map); else map.removeLayer(map.saltLayer); }
+        if (k === "salt" || k === "saline" || k === "sodic" || k === "underused") {
+          for (const st of d.states) {
+            const v = k === "saline" ? st.salt_kha.saline : k === "sodic" ? st.salt_kha.sodic : k === "underused" ? st.underused.kha : st.salt_kha.total;
+            label(st.lat, st.lon, st.name, kha(v), () => { RG.lastState = st.code; go("state", { state: st.code }); }, k === "salt" ? "quiet" : null).addTo(marks);
+          }
+        } else {
+          for (const r of plan.rows) {
+            const sub = k === "tests" ? r.tests.results_ready + " results · " + r.pending + " pending" : k === "crops" ? (r.best ? r.best.name : "no price data") : "score " + r.score;
+            label(r.lat, r.lon, r.name.split(" (")[0], sub, () => go("district", { state: r.state_code, district: r.id }), k === "priority" && r.score >= 60 ? "hot" : null).addTo(marks);
+          }
         }
+        legend.replaceChildren(h("b", { text: LAYERS[k][0] }), h("p", { text: LAYERS[k][1] }),
+          k === "salt" ? h("img", { src: "/tiles/salt/legend.png", alt: "NRSC salt-affected soil classes", class: "legend-img", loading: "lazy" }) : null);
       }
+      layerSel.addEventListener("change", () => { RG.layer = layerSel.value; drawLayer(); });
+      reset.addEventListener("click", () => map.setView([22, 80], 4.4));
+      drawLayer();
     }
 
     function schemeMatrix(m) {
@@ -2293,14 +2359,17 @@
             row("Net sown area", land.net_sown), row("Current fallow", land.fallow_current), row("Other fallow", land.fallow_other), row("Cultivable waste land", land.culturable_waste),
             h("tr", null, h("td", null, h("b", { text: "Underused farmland" })), h("td", { class: "r num" }, h("b", { text: Math.round(st.underused.kha).toLocaleString("en-IN") + " (" + st.underused.share_of_agri_land_pct + "%)" })))))))),
         mapEl,
+        h("div", { class: "note", text: "Map layer: salt-affected soils mapped by NRSC/ISRO (Bhuvan). Labels show this portal's district salinity estimates; tap one to open the district." }),
         h("div", { class: "panel" }, h("h3", { text: "Districts with crop detail" }), h("div", { class: "in stack" },
           st.districts.length ? st.districts.map((d) => h("button", { type: "button", class: "q-item", style: "text-align:left;cursor:pointer", onclick: () => go("district", { district: d.id }) },
             h("div", { class: "row" }, h("b", { text: d.name }), d.best ? h("span", { class: "lbl " + d.best.label, text: d.best.label }) : null),
             h("div", { text: "Best crop to promote: " + (d.best ? d.best.name + " · typical " + inr(d.best.p50) + " per acre" : "none with price data") }),
             h("div", { class: "note", text: "Salinity about " + d.salinity.ece + " ± " + d.salinity.sd + " dS/m · " + d.cause })))
             : [h("div", { class: "disc", text: "District-level crop detail is available for coastal districts of Andhra Pradesh, Tamil Nadu, West Bengal and Gujarat. This state shows state-level figures only." })])));
-      const map = await satMap(mapEl, st.lat, st.lon, 6).catch(() => null);
-      if (map) for (const d of st.districts) L.circleMarker([d.lat, d.lon], { radius: 10, color: "#F08A24", weight: 3, fillOpacity: 0.2 }).addTo(map).bindTooltip(d.name).on("click", () => go("district", { district: d.id }));
+      const map = await satMap(mapEl, st.lat, st.lon, 6, { salt: true }).catch(() => null);
+      if (map) for (const d of st.districts) L.marker([d.lat, d.lon], { icon: L.divIcon({ className: "map-lbl", html: "", iconSize: null }), title: d.name })
+        .on("add", (e) => e.target.getElement().replaceChildren(h("b", { text: d.name.split(" (")[0] }), h("span", { text: d.salinity.ece + " dS/m est." })))
+        .on("click", () => go("district", { district: d.id })).addTo(map);
     }
 
     async function drawDistrict() {
@@ -2310,7 +2379,7 @@
       const kv = (pairs) => h("dl", { class: "kv" }, pairs.map(([a, b]) => [h("dt", { text: a }), h("dd", { text: b })]).flat());
       body.replaceChildren(
         h("div", { class: "grid2" }, mapEl, h("div", { class: "stack" },
-          h("div", { class: "panel" }, h("h3", null, h("span", { text: "Soil salinity" }), h("span", { class: "lbl " + (d.salinity.severity === "Low" ? "SAFE" : d.salinity.severity === "Moderate" ? "OKAY" : "RISKY"), text: d.salinity.severity })),
+          h("div", { class: "panel" }, h("h3", null, h("span", { text: "Soil salinity (district estimate)" }), h("span", { class: "lbl " + (d.salinity.severity === "Low" ? "SAFE" : d.salinity.severity === "Moderate" ? "OKAY" : "RISKY"), text: d.salinity.severity })),
             h("div", { class: "in" }, kv([["Estimate", d.salinity.ece + " ± " + d.salinity.sd + " dS/m (ECe)"], ["Confidence", d.salinity.confidence], ["Main cause", d.cause]]), h("div", { class: "note", text: d.salinity.note }))),
           h("div", { class: "panel" }, h("h3", { text: "Water and climate" }), h("div", { class: "in" }, kv([
             ["Water source", d.water.default_source], ["Kharif rain", d.water.season_rain_mm.kharif + " mm"], ["Rabi rain", d.water.season_rain_mm.rabi + " mm"],
@@ -2319,6 +2388,15 @@
           h("thead", null, h("tr", null, ["Crop", "Label", "Yield kept", "Typical profit/acre", "Loss chance", "Protein for"].map((x) => h("th", { text: x })))),
           h("tbody", null, d.crops.map((c) => h("tr", null, h("td", null, h("b", { text: c.name })), h("td", null, h("span", { class: "lbl " + c.label, text: c.label })), h("td", { class: "num", text: c.yield_kept_pct + "%" }),
             h("td", { class: "num", text: inr(c.p50) }), h("td", { class: "num", text: c.loss_prob === null ? "–" : Math.round(c.loss_prob * 100) + "%" }), h("td", { class: "num", text: c.protein_people + " people/yr" })))))))),
+        h("div", { class: "panel" }, h("h3", { text: "Soil testing and field inspections" }), h("div", { class: "in stack" },
+          h("dl", { class: "kv" },
+            h("dt", { text: "Results sent to farmers" }), h("dd", { class: "num", text: String(d.field.results_ready) }),
+            h("dt", { text: "Waiting for a field visit" }), h("dd", { class: "num", text: String(d.field.requested) }),
+            h("dt", { text: "Visit fixed" }), h("dd", { class: "num", text: String(d.field.visit_scheduled) }),
+            h("dt", { text: "Sample at the lab" }), h("dd", { class: "num", text: String(d.field.sample_collected) }),
+            h("dt", { text: "Open farmer questions" }), h("dd", { class: "num", text: String(d.field.open_questions) })),
+          h("div", { class: "note", text: "Counts are this portal's own records. Village-level salinity is not available; national Soil Health Card records are not connected." }),
+          S.user.role === "officer" || S.user.role === "admin" ? h("div", { class: "row" }, h("a", { class: "btn btn-p btn-s", href: "#fieldwork" }, "Open field visits and soil tests"), h("a", { class: "btn btn-o btn-s", href: "#inbox" }, "Open farmer questions")) : null)),
         h("div", { class: "panel" }, h("h3", { text: "Underused farmland" }), h("div", { class: "in" },
           h("div", null, h("b", { text: Math.round(d.state_underused.kha).toLocaleString("en-IN") + " thousand ha" }), " in " + d.state + " is fallow or cultivable waste land (" + d.state_underused.share_of_agri_land_pct + "% of farmland)."),
           h("div", { class: "note", text: d.underused_note }))),
@@ -2327,7 +2405,7 @@
             h("div", { text: sc.reason }), h("div", { class: "note" }, sc.what + " · ", h("a", { href: sc.url, target: "_blank", rel: "noopener noreferrer", text: "Official site" })))),
           h("div", { class: "note", text: "Suggestions come from this portal's data. Check current guidelines and eligibility with the state department." }))),
         h("div", null, h("button", { class: "btn btn-o", type: "button", onclick: () => go("village") }, "Inspect a village from satellite")));
-      const map = await satMap(mapEl, d.lat, d.lon, 10, { marker: true }).catch(() => null);
+      const map = await satMap(mapEl, d.lat, d.lon, 10, { marker: true, salt: true }).catch(() => null);
       if (map) setTimeout(() => map.invalidateSize(), 120);
     }
 
