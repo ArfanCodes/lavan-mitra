@@ -79,6 +79,9 @@
     document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.getAttribute("data-i18n"))));
   }
   const cropName = (id) => t("crop_" + id);
+  // An element whose text is a translation key: setLang() updates it when the language changes (for example by voice).
+  const L = (tag, key, props) => h(tag, Object.assign({}, props || {}, { "data-i18n": key, text: t(key) }));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   function haversine(a1, o1, a2, o2) {
     const r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
     const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
@@ -113,6 +116,7 @@
     supported() { return !!(navigator.mediaDevices && window.MediaRecorder); },
     async start(onStop, opts) {
       if (this.rec && this.rec.state === "recording") return;
+      stopAudio();   // the mic never records over notice or advice audio
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       this.heard = false;
       if (opts && opts.auto) this.watchSilence();
@@ -169,19 +173,28 @@
     },
   };
   let currentAudio = null;
+  function stopAudio() {
+    S.playToken = (S.playToken || 0) + 1;
+    if (currentAudio) { currentAudio.pause(); try { currentAudio.currentTime = 0; } catch (e) { /* ignore */ } currentAudio = null; }
+    document.querySelectorAll(".btn.playing").forEach((b) => resetPlayBtn(b));
+  }
+  function resetPlayBtn(b) { b.classList.remove("playing"); b.replaceChildren(icon("speaker", "#fff", 18), t("listen")); b.setAttribute("aria-label", t("listen")); }
+  // Listen button that turns into Stop while playing; pressing Stop cancels a pending fetch as well.
   async function speak(englishText, btn) {
+    if (btn && btn.classList.contains("playing")) { stopAudio(); return; }
+    stopAudio();
+    const token = S.playToken;
     const key = S.lang + "|" + englishText;
+    if (btn) { btn.classList.add("playing"); btn.replaceChildren(icon("stop", "#fff", 18), t("stop_audio")); btn.setAttribute("aria-label", t("stop_audio")); }
     try {
-      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-      if (btn) { btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = t("audio_preparing"); }
       let url = S.f.audioCache[key];
       if (!url) url = S.f.audioCache[key] = await prepareAudio(englishText);
-      currentAudio = new Audio(url);
-      await currentAudio.play();
+      if (token !== S.playToken) return;
+      const a = currentAudio = new Audio(url);
+      a.onended = () => { if (btn) resetPlayBtn(btn); if (currentAudio === a) currentAudio = null; };
+      await a.play();
     } catch (e) {
-      toast(t("voice_off"));
-    } finally {
-      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+      if (token === S.playToken) { toast(t("voice_off")); if (btn) resetPlayBtn(btn); }
     }
   }
   async function speakLocal(localText, btn) {
@@ -300,11 +313,11 @@
       if (!dock) { dock = h("nav", { id: "dock", class: "dock", "aria-label": t("nav_home") }); document.body.append(dock); }
       const item = (id, ic, key) => h("a", { href: "#" + id, class: "dk" + (cur === id ? " on" : ""), "aria-current": cur === id ? "page" : null }, icon(ic, cur === id ? "#146C3B" : "#4A5560", 24), h("span", { text: t(key) }));
       const talk = h("button", { type: "button", class: "dk talk", "aria-label": t("tap_to_talk"), onclick: () => {
-        const o = $(".orb2");
-        if (o) { o.scrollIntoView({ behavior: "smooth", block: "center" }); o.click(); return; }
+        if ($(".orb2") && S.startTalk) { S.startTalk(); return; }
         S.autoListen = true; location.hash = "#home";
       } }, h("span", { class: "talk-orb" }, icon("mic", "#fff", 26)), h("span", { text: t("talk") }));
       dock.replaceChildren(item("home", "home", "nav_home"), item("advice", "leaf", "nav_advice"), talk, item("ask", "chat", "nav_ask"), item("status", "doc", "nav_status"));
+      if (!$("#dock-hint")) document.body.append(h("div", { id: "dock-hint", class: "dock-hint", "aria-hidden": "true" }, h("span")));
     } else if (dock) dock.remove();
     document.body.classList.toggle("farmer", !S.user);
     const fl = $("#footer-links"); fl.replaceChildren();
@@ -314,6 +327,30 @@
   const navLabel = (key) => (key.startsWith("nav_") ? t(key) : key);
   const ALL_LABELS = { home: "nav_home", advice: "nav_advice", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
     inbox: "Farmer questions", fieldwork: "Field visits and soil tests", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
+  function setupDock() {
+    const hover = matchMedia("(hover: hover) and (pointer: fine)").matches;
+    let hideT = 0, lastY = scrollY;
+    const show = () => { clearTimeout(hideT); document.body.classList.remove("dock-hidden"); };
+    const hide = () => {
+      const d = $("#dock");
+      if (d && (d.matches(":hover") || d.contains(document.activeElement))) return;
+      document.body.classList.add("dock-hidden");
+    };
+    if (hover) {
+      hide();
+      addEventListener("mousemove", (e) => {
+        if (e.clientY > innerHeight - 120) show();
+        else { clearTimeout(hideT); hideT = setTimeout(hide, 450); }
+      }, { passive: true });
+    } else {
+      addEventListener("scroll", () => {
+        const y = scrollY;
+        if (y < 60 || y < lastY - 6) show(); else if (y > lastY + 6) hide();
+        lastY = y;
+      }, { passive: true });
+    }
+    document.addEventListener("focusin", (e) => { if (e.target.closest && e.target.closest("#dock")) show(); });
+  }
   function setupNavToggle() {
     const btn = $("#navtoggle"), nav = $("#mainnav");
     btn.addEventListener("click", () => { const open = !nav.classList.contains("open"); nav.classList.toggle("open", open); btn.setAttribute("aria-expanded", String(open)); });
@@ -348,11 +385,17 @@
 
   // ------------------------------------------------------------------ router
   async function route() {
-    const hash = (location.hash || "#home").slice(1) || "home";
+    let hash = (location.hash || "#home").slice(1) || "home";
+    if (hash === "home-soil" || hash === "home-talk") {
+      if (hash === "home-soil") { S.f.task = "soil"; S.f.asked = null; }
+      S.autoListen = true; history.replaceState(null, "", "#home"); hash = "home";
+    }
     const name = ROUTES[hash] ? hash : "home";
     const view = $("#view");
     if (Voice.rec && Voice.rec.state === "recording") Voice.stop();
     S.voiceGen = (S.voiceGen || 0) + 1;
+    stopAudio();
+    if (S.stopCarousel) { S.stopCarousel(); S.stopCarousel = null; }
     view.replaceChildren();
     view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
     renderChrome();
@@ -365,44 +408,110 @@
   }
 
   // ================================================================== FARMER VIEWS
+  // Tilted cylinder carousel: cards sit on the inside of a slowly turning cylinder; drag to turn, hover to pause.
+  function carousel(cards) {
+    const stage = h("div", { class: "cyl", role: "region", "aria-label": t("services") });
+    const ring = h("div", { class: "cyl-ring" });
+    const ring_cards = cards.concat(cards);   // two laps of cards so the band looks continuous
+    const els = ring_cards.map((c, j) => h("a", { class: "cyl-card", href: c.href, draggable: "false", "aria-label": t(c.key), "aria-hidden": j >= cards.length ? "true" : null },
+      c.img ? h("img", { src: c.img, alt: "", loading: "eager", decoding: "async", draggable: "false" })
+        : h("div", { class: "cyl-art " + (c.tone || "") }, icon(c.icon, "#fff", 54)),
+      L("span", c.key, { class: "cyl-t" })));
+    ring.append(...els); stage.append(ring);
+    const n = els.length, step = 360 / n;
+    let angle = 0, speed = 7, paused = false, drag = null, moved = 0, last = performance.now(), raf = 0, R = 0, Z = 0, W = 0;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function size() {
+      W = stage.clientWidth;
+      const cw = W < 600 ? 170 : W < 1000 ? 230 : 270;
+      R = (n * (cw + (W < 600 ? 14 : 22))) / (2 * Math.PI);   // cylinder just big enough for the cards to sit side by side
+      Z = R * 0.8;
+      stage.style.setProperty("--cw", cw + "px");
+    }
+    function frame(now) {
+      const dt = Math.min(64, now - last) / 1000; last = now;
+      if (!paused && !drag && !reduce) angle -= speed * 0.6 * dt;
+      ring.style.transform = "translateZ(" + Z + "px) rotateX(-2deg) rotateZ(-3deg) rotateY(" + angle + "deg)";
+      els.forEach((el, i) => {
+        let e = ((i * step + angle) % 360 + 540) % 360 - 180;
+        const show = Math.abs(e) < 66;
+        el.style.transform = "rotateY(" + (i * step) + "deg) translateZ(" + (-R) + "px)";
+        el.style.opacity = show ? String(Math.min(1, (66 - Math.abs(e)) / 16)) : "0";
+        el.style.visibility = show ? "visible" : "hidden";
+        el.tabIndex = show && i < cards.length ? 0 : -1;
+      });
+      raf = requestAnimationFrame(frame);
+    }
+    stage.addEventListener("pointerenter", () => { paused = true; });
+    stage.addEventListener("pointerleave", () => { paused = false; drag = null; });
+    stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, a: angle }; moved = 0; });
+    stage.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x; moved = Math.max(moved, Math.abs(dx)); angle = drag.a + dx * 0.18; });
+    addEventListener("pointerup", () => { drag = null; });
+    stage.addEventListener("click", (e) => { if (moved > 6) { e.preventDefault(); moved = 0; } }, true);
+    stage.addEventListener("focusin", (e) => {
+      const i = els.indexOf(e.target.closest(".cyl-card")); if (i >= 0) { paused = true; angle = -i * step; }
+    });
+    const ro = new ResizeObserver(size); ro.observe(stage);
+    size(); raf = requestAnimationFrame(frame);
+    S.stopCarousel = () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return stage;
+  }
+
   ROUTES.home = async (v) => {
-    v.append(h("h1", { class: "home-q", text: t("home_title") }));
-    assistant(v, "home");
+    const cards = [
+      { img: "/static/img/hero-1.jpg", key: "nav_advice", href: "#advice" },
+      { icon: "flask", tone: "t-green", key: "act_soil", href: "#home-soil" },
+      { img: "/tiles/sat/12/2970/1861.jpg", key: "see_satellite", href: "#advice" },
+      { icon: "chat", tone: "t-navy", key: "nav_ask", href: "#ask" },
+      { img: "/static/img/hero-2.jpg", key: "nav_report", href: "#report" },
+      { icon: "camera", tone: "t-teal", key: "upload_card", href: "#advice" },
+      { icon: "bell", tone: "t-saffron", key: "nav_notices", href: "#notices" },
+      { icon: "mic", tone: "t-violet", key: "langs_card", href: "#home-talk" },
+    ];
+    const talk = h("button", { class: "btn btn-p btn-lg hero-talk", type: "button", onclick: () => { if (S.startTalk) S.startTalk(); } }, icon("mic", "#fff", 22), L("span", "talk_to_mitra"));
+    v.append(h("section", { class: "hero3" },
+      L("h1", "home_title"), h("div", null, talk), carousel(cards),
+      h("p", { class: "hero-credit" }, "Photos: Nanditha Gogate, WELL Labs, ",
+        h("a", { href: "https://creativecommons.org/licenses/by-sa/4.0/", target: "_blank", rel: "noopener noreferrer", text: "CC BY-SA 4.0" }),
+        " · Satellite: Sentinel-2 cloudless 2021 by EOX")));
+    const main = h("div", { class: "home-main" });
+    const left = h("div", { class: "home-left" }), right = h("div", { class: "home-right" });
+    main.append(left, right); v.append(main);
+    assistant(left, "home");
     const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
-    const notices = h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, h("h2", { text: t("notices_title") }), h("a", { href: "#notices", text: t("view_all") })), noticeList);
+    right.append(h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, L("h2", "notices_title"), L("a", "view_all", { href: "#notices" })), noticeList));
     const byState = {};
     for (const d of S.meta.districts) (byState[d.state] = byState[d.state] || []).push(d);
-    const coverage = h("section", { class: "home-sec" }, h("h2", { text: t("coverage") }),
-      h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] })))))));
-    v.append(h("div", { class: "home-grid" }, notices, coverage));
-    if (!S.user) v.append(h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
+    right.append(h("section", { class: "home-sec" }, L("h2", "coverage"),
+      h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] }))))))));
+    if (!S.user) right.append(h("p", { class: "staff-link" }, L("a", "staff_link", { href: "#login" })));
     try {
       const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
       noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
-        : [h("div", { class: "note", text: t("no_notices") })]));
-    } catch (e) { noticeList.replaceChildren(h("div", { class: "note", text: t("no_notices") })); }
+        : [L("div", "no_notices", { class: "note" })]));
+    } catch (e) { noticeList.replaceChildren(L("div", "no_notices", { class: "note" })); }
   };
 
   function stepper() {
     const onAdvice = S.f.step === 4;
     return h("div", { class: "steps two", "aria-label": "Progress" },
-      onAdvice ? h("button", { type: "button", class: "done", onclick: () => { S.f.step = 1; S.f.advice = null; route(); } }, t("step_land"))
-        : h("div", { class: "on", "aria-current": "step" }, t("step_land")),
-      h("div", { class: onAdvice ? "on" : null, "aria-current": onAdvice ? "step" : null }, t("step_advice")));
+      onAdvice ? L("button", "step_land", { type: "button", class: "done", onclick: () => { S.f.step = 1; S.f.advice = null; route(); } })
+        : L("div", "step_land", { class: "on", "aria-current": "step" }),
+      L("div", "step_advice", { class: onAdvice ? "on" : null, "aria-current": onAdvice ? "step" : null }));
   }
   function backBar() {
     const f = S.f;
     return h("div", { class: "backbar" }, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
       if (f.step <= 1) { location.hash = "#home"; return; }
       f.step = 1; f.advice = null; route();
-    } }, "← " + t("back")));
+    } }, "← ", L("span", "back")));
   }
 
   ROUTES.advice = async (v) => {
     const f = S.f;
     if (f.step === 3) f.step = 4;
     if (f.step === 4 && !(f.district && f.crop && f.season && f.salt)) f.step = 1;
-    v.append(backBar(), h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
+    v.append(backBar(), h("div", { class: "secHead" }, L("h1", "nav_advice")), stepper());
     if (f.step === 2) return adviceStep2(v);
     if (f.step === 4) return adviceStep4(v);
     return assistant(v, "advice");
@@ -469,6 +578,7 @@
   // and then shows advice, books a soil test, sends a question to the officer, or opens the right page.
   function assistant(v, where) {
     const f = S.f;
+    S.startTalk = () => { orb.scrollIntoView({ behavior: "smooth", block: "center" }); orb.click(); };   // same as tapping the orb
     if (where === "advice" && !f.task) f.task = "advice";
     const gen = S.voiceGen = (S.voiceGen || 0) + 1;
     const hash = location.hash || "#home";
@@ -482,6 +592,7 @@
     const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
       h("span", { class: "orb-ic" }, icon("mic", "#fff", 40)));
     const reflect = h("div", { class: "orb-reflect", "aria-hidden": "true" });
+    const doneBtn = h("button", { type: "button", class: "btn btn-o btn-s orb-done", hidden: true, onclick: () => orb.click() });
     Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
     const panel = h("div", { class: "lb-form" });
 
@@ -529,6 +640,8 @@
       orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
       if (m !== "live") orb.style.setProperty("--lvl", "0");
       status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking_tap" : "tap_to_talk");
+      doneBtn.hidden = !(m === "live" || m === "speaking");
+      doneBtn.replaceChildren(m === "live" ? t("done_talking") : t("stop_audio"));
     }
     // Stop listening and speaking now, and cancel whatever the assistant was about to do next.
     function halt() {
@@ -574,6 +687,7 @@
         if (manual) { setMode("idle"); return; }            // the farmer tapped to stop without speaking: just stop
         noHear++;
         await say("did_not_hear", sid);
+        await wait(350);
         if (live(sid) && noHear < 2) listen(sid); else if (live(sid)) setMode("idle");
         return;
       }
@@ -652,6 +766,7 @@
         await sayText(t("ask_confirm_phone") + " " + f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + ". " + t("is_this_right"), t("ask_confirm_phone") + " " + spaced + ". " + t("is_this_right"), sid);
       } else await say(need === "intent" ? "ask_intent" : "ask_" + need, sid);
       if (!live(sid)) return;
+      await wait(350);   // let the speaker fall silent before the mic opens
       if (fails < 3) listen(sid); else setMode("idle");
     }
     async function finish(sid) {
@@ -673,7 +788,13 @@
         setMode("speaking"); await sayAndWait(head + ref.split("").join(" ") + ". " + t("keep_ref"));
         if (back === "advice" && live(sid)) { await say("all_set", sid); if (live(sid)) showAdvice(); return; }
         if (live(sid)) setMode("idle");
-      } catch (e) { await sayText(e.message, null, sid); if (live(sid)) setMode("idle"); }
+      } catch (e) {
+        await sayText(e.message, null, sid);
+        const back = f.returnTo;
+        Object.assign(f, { task: back || null, returnTo: null, phone: null, phoneOk: false, consent: false, asked: null });
+        if (back === "advice" && live(sid)) { await say("all_set", sid); if (live(sid)) showAdvice(); return; }
+        if (live(sid)) { paint(); setMode("idle"); }
+      }
     }
     // One tap, one clear action: idle starts listening; while listening it means "I am done";
     // while the assistant is thinking or speaking it stops everything.
@@ -683,8 +804,8 @@
       halt(); fails = 0; noHear = 0;
       listen(session);
     });
-    v.append(h("div", { class: "card land-box vbox" },
-      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)), panel));
+    v.append(h("div", { class: "card land-box vbox" + (where === "home" ? " solo" : "") },
+      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status, doneBtn)), panel));
     paint();
     if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(null, null, session); else listen(session); } }, 250); }
   }
@@ -900,6 +1021,124 @@
       h("h2", { id: "req-h", text: t("req_title") }), h("div", null, open), box);
   }
 
+  // ---------------------------------------------------------------- one-page advice PDF
+  // The page is drawn on a canvas (so every Indian script is shaped by the browser exactly as on screen), saved as JPEG and
+  // wrapped in a minimal one-page A4 PDF written here. No outside library, nothing leaves the phone.
+  function pdfFromJpeg(jpeg, w, hgt) {
+    const enc = new TextEncoder(), parts = [], off = []; let len = 0;
+    const push = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { off[n] = len; push(n + " 0 obj\n" + body + "\nendobj\n"); };
+    push("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    obj(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+    off[4] = len;
+    push("4 0 obj\n<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + hgt + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
+    push(jpeg); push("\nendstream\nendobj\n");
+    const content = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+    obj(5, "<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+    const xref = len;
+    push("xref\n0 6\n0000000000 65535 f \n");
+    for (let i = 1; i <= 5; i++) push(String(off[i]).padStart(10, "0") + " 00000 n \n");
+    push("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  async function advicePdf(d) {
+    const W = 1240, H = 1754, M = 80;   // A4 at 150 dpi
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const x = c.getContext("2d");
+    const FONT = "'Public Sans', 'Nirmala UI', 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Bengali', 'Noto Sans Gujarati', sans-serif";
+    const font = (sz, wt) => { x.font = (wt || 400) + " " + sz + "px " + FONT; };
+    const wrap = (text, px, py, maxW, lh) => {
+      const words = String(text).split(/\s+/); let lineTxt = "", yy = py;
+      for (const wd of words) {
+        const test = lineTxt ? lineTxt + " " + wd : wd;
+        if (x.measureText(test).width > maxW && lineTxt) { x.fillText(lineTxt, px, yy); lineTxt = wd; yy += lh; } else lineTxt = test;
+      }
+      if (lineTxt) { x.fillText(lineTxt, px, yy); yy += lh; }
+      return yy;
+    };
+    const pill = (text, px, py, bg, fg, right) => { font(26, 700); const tw = x.measureText(text).width + 36; if (right) px -= tw; x.fillStyle = bg; x.beginPath(); x.roundRect(px, py - 30, tw, 44, 22); x.fill(); x.fillStyle = fg; x.fillText(text, px + 18, py); return tw; };
+    const clean = (str) => String(str).replace(/[.।|]+\s*$/, "");
+    const LBL = { SAFE: ["#146C3B", "#fff"], OKAY: ["#B7791F", "#fff"], RISKY: ["#B3261E", "#fff"], NO_DATA: ["#5B6770", "#fff"] };
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#0B2545"; x.fillRect(0, 0, W, 150);
+    x.fillStyle = "#146C3B"; x.fillRect(0, 150, W, 8);
+    x.fillStyle = "#fff"; font(46, 700); x.fillText("Lavan Mitra · लवण मित्र", M, 78);
+    font(26, 400); x.fillStyle = "#C5D3E2"; x.fillText(d.date + "  ·  " + d.langName, M, 122);
+    let y = 220;
+    x.fillStyle = "#0B2545"; font(34, 700); y = wrap(d.place, M, y, W - 2 * M, 44);
+    y += 10;
+    // salt
+    // salt: measure the text first so the box fits it
+    font(24, 400);
+    const saltLines = Math.ceil(x.measureText(d.basis + "  ·  " + d.T.crop_at_salt + ": " + d.curName + " " + d.curKept + "%").width / (W - 2 * M - 56)) + 0.4;
+    const saltH = 130 + saltLines * 32;
+    x.fillStyle = "#F4F7F5"; x.beginPath(); x.roundRect(M, y, W - 2 * M, saltH, 18); x.fill();
+    x.fillStyle = "#5B6770"; font(26, 600); x.fillText(d.T.salt_in_soil, M + 28, y + 46);
+    x.fillStyle = "#0B2545"; font(56, 700); x.fillText(d.ece + " dS/m", M + 28, y + 112);
+    font(56, 700); const ew = x.measureText(d.ece + " dS/m").width;
+    pill(d.saltClass, M + 50 + ew, y + 100, d.saltBad ? "#B3261E" : "#146C3B", "#fff");
+    x.fillStyle = "#33404A"; font(24, 400); wrap(clean(d.basis) + "  ·  " + d.T.crop_at_salt + ": " + d.curName + " " + d.curKept + "%", M + 28, y + 156, W - 2 * M - 56, 32);
+    y += saltH + 26;
+    if (d.banner) { x.fillStyle = d.banner.bg; x.beginPath(); x.roundRect(M, y, W - 2 * M, 84, 14); x.fill(); x.fillStyle = d.banner.fg; font(26, 700); y = wrap(d.banner.text, M + 24, y + 36, W - 2 * M - 48, 32) + 24; }
+    // best crop
+    const boxTop = y;
+    x.fillStyle = "#146C3B"; x.beginPath(); x.roundRect(M, y, W - 2 * M, 58, [18, 18, 0, 0]); x.fill();
+    x.fillStyle = "#fff"; font(26, 700); x.fillText(d.bestHead, M + 24, y + 39);
+    x.fillStyle = "#0B2545"; font(48, 700); x.fillText(d.bestName, M + 24, y + 122);
+    font(48, 700); const bw = x.measureText(d.bestName).width;
+    const lb = LBL[d.bestLabel] || LBL.NO_DATA; pill(d.bestLabelText, M + 44 + bw, y + 112, lb[0], lb[1]);
+    x.fillStyle = "#146C3B"; font(40, 700); x.fillText(d.profit, M + 24, y + 182);
+    x.fillStyle = "#33404A"; font(24, 400); x.fillText(d.T.likely_profit, M + 24, y + 216);
+    let yy = y + 256;
+    if (d.better) { font(24, 600); x.fillStyle = "#0B2545"; x.fillText(d.better, M + 24, yy); yy += 34; }
+    font(24, 400); x.fillStyle = "#33404A";
+    yy = wrap(d.T.seed + ": " + d.seed + "   ·   " + d.T.buyer + ": " + d.buyer, M + 24, yy, W - 2 * M - 48, 32);
+    x.strokeStyle = "#9CCFAE"; x.lineWidth = 3; x.beginPath(); x.roundRect(M, boxTop, W - 2 * M, yy - boxTop + 6, 18); x.stroke();
+    y = yy + 46;
+    if (d.harvest) { x.fillStyle = "#0B2545"; font(26, 600); y = wrap(d.harvest, M, y, W - 2 * M, 34) + 8; }
+    // other options
+    y += 14; x.fillStyle = "#0B2545"; font(30, 700); x.fillText(clean(d.T.other_options), M, y + 10); y += 30;
+    for (const o of d.others) {
+      x.strokeStyle = "#DDE3E7"; x.lineWidth = 2; x.beginPath(); x.moveTo(M, y + 12); x.lineTo(W - M, y + 12); x.stroke();
+      x.fillStyle = "#0B2545"; font(28, 600); x.fillText(o.name, M, y + 54);
+      x.fillStyle = "#33404A"; font(26, 400); x.fillText(o.profit, M + 430, y + 54);
+      const ol = LBL[o.label] || LBL.NO_DATA; pill(o.labelText, W - M, y + 54, ol[0], ol[1], true);
+      y += 70;
+    }
+    y += 64;
+    // next steps
+    x.fillStyle = "#0B2545"; font(30, 700); x.fillText(clean(d.T.next_steps), M, y); y += 48;
+    font(25, 400); x.fillStyle = "#33404A";
+    for (const st of d.steps) y = wrap("•  " + st, M, y, W - 2 * M, 34) + 6;
+    // footer
+    x.fillStyle = "#F4F7F5"; x.fillRect(0, H - 130, W, 130);
+    x.fillStyle = "#5B6770"; font(22, 400); wrap(d.T.pdf_disclaimer + " " + d.T.footer_note, M, H - 82, W - 2 * M, 30);
+    const jpegBlob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.9));
+    return pdfFromJpeg(new Uint8Array(await jpegBlob.arrayBuffer()), W, H);
+  }
+  function pdfData(res, best, cur, list, f, seedTxt, buyerTxt) {
+    const d = districtById(f.district), sal = res.salinity, ok = saltOk(sal, cur), p = best.profit_acre;
+    const T = new Proxy({}, { get: (_, k) => t(k) });
+    const range = (pp) => (pp.p50 === null ? t("no_profit_data") : inr(pp.p10) + " " + t("to") + " " + inr(pp.p90));
+    const allRisky = best.label === "RISKY" || (p.p50 !== null && p.p50 < 0);
+    return {
+      T, date: new Date().toLocaleDateString(S.lang === "en" ? "en-IN" : S.lang + "-IN", { day: "numeric", month: "long", year: "numeric" }),
+      langName: LANG_NAMES[S.lang], place: (f.place ? f.place + ", " : "") + dName(d) + ", " + d.state + "  ·  " + cropName(cur.id) + ", " + t(f.season),
+      ece: sal.ece.toFixed(1), saltClass: t("sal_c" + saltClass(sal.ece)), saltBad: saltClass(sal.ece) >= 2, basis: basisText(sal.basis),
+      curName: cropName(cur.id), curKept: cur.yield_kept_pct,
+      banner: ok ? { text: t("salt_no_problem"), bg: "#E3F1E7", fg: "#0F5130" } : allRisky ? { text: t("all_risky"), bg: "#FBE4E1", fg: "#8A1C14" } : null,
+      bestHead: (ok ? t("other_choice") : t("best_crop")), bestName: cropName(best.id), bestLabel: best.label, bestLabelText: t(best.label),
+      profit: range(p) + " " + t("per_acre"), better: p.better_than_now !== null ? t("better_than_now", { n: p.better_than_now }) : "",
+      seed: seedTxt, buyer: buyerTxt,
+      harvest: cur.yield && cur.yield.source === "model" ? t("model_forecast") + ": " + cur.yield.q_acre_no_salt.toFixed(1) + " " + t("q_acre") + " (" + t("normal_land") + "), " +
+        (cur.yield.q_acre_no_salt * cur.yield_kept_pct / 100).toFixed(1) + " " + t("q_acre") + " (" + t("at_your_salt") + ")" : "",
+      others: list.slice(1, 4).concat(list.slice(1, 4).some((c) => c.id === cur.id) ? [] : [cur]).slice(0, 4).map((c) => ({ name: cropName(c.id) + (c.is_current ? " (" + t("now") + ")" : ""), profit: range(c.profit_acre), label: c.label, labelText: t(c.label) })),
+      steps: [t("req_title").replace(/[.।]+$/, "") + ": Lavan Mitra", t("ask_about").replace(/[.।]+$/, "") + ": Lavan Mitra", "Soil Health Card: soilhealth.dac.gov.in", "PMFBY crop insurance: pmfby.gov.in", "PMKSY micro-irrigation: pmksy.gov.in"],
+    };
+  }
+
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
@@ -916,6 +1155,21 @@
     const sentence = adviceSentence(best, cur, res.salinity);
     listenBtn.addEventListener("click", () => speak(sentence, listenBtn));
     const wa = "https://wa.me/?text=" + encodeURIComponent("Lavan Mitra: " + sentence);
+    let pdfCache = null;
+    const makePdf = async () => (pdfCache = pdfCache || await advicePdf(pdfData(res, best, cur, list, f, seedDd.textContent, buyerDd.textContent)));
+    const saveBlob = (blob) => { const u = URL.createObjectURL(blob); const a = h("a", { href: u, download: "lavan-mitra-advice.pdf" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+    const pdfBtn = L("button", "download_pdf", { class: "btn btn-o", type: "button" });
+    pdfBtn.addEventListener("click", async () => { pdfBtn.disabled = true; try { saveBlob(await makePdf()); } catch (e) { toast(t("error_generic")); } pdfBtn.disabled = false; });
+    const shareBtn = L("button", "share", { class: "btn btn-o", type: "button" });
+    shareBtn.addEventListener("click", async () => {
+      shareBtn.disabled = true;
+      try {
+        const file = new File([await makePdf()], "lavan-mitra-advice.pdf", { type: "application/pdf" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "Lavan Mitra", text: sentence });
+        else { saveBlob(file); window.open(wa, "_blank", "noopener"); }
+      } catch (e) { if (e && e.name !== "AbortError") window.open(wa, "_blank", "noopener"); }
+      shareBtn.disabled = false;
+    });
     const seedDd = h("dd", { text: best.seed.label }), buyerDd = h("dd", { text: best.buyer.label });
     translateList([best.seed.label, best.buyer.label]).then((tr) => { seedDd.textContent = tr[0]; buyerDd.textContent = tr[1]; });
 
@@ -1000,7 +1254,7 @@
           h("dt", { text: t("now") }), h("dd", { class: "num", text: cropName(cur.id) + ": " + inr(cur.profit_acre.p50) + " " + t("typical") }),
           h("dt", { text: t("how_sure") }), h("dd", null, h("span", { class: "conf " + best.confidence, text: best.confidence }))),
         h("div", { class: "rowacts" }, listenBtn,
-          h("a", { class: "btn btn-o", href: wa, target: "_blank", rel: "noopener noreferrer" }, t("share")),
+          pdfBtn, shareBtn,
           h("button", { class: "btn btn-o", type: "button", "aria-expanded": "false", onclick: async (e) => {
             whyBox.hidden = !whyBox.hidden; e.currentTarget.setAttribute("aria-expanded", String(!whyBox.hidden));
             if (!whyBox.hidden && !whyBox.dataset.done) {
@@ -1046,13 +1300,101 @@
     if (!S.f.audioCache[key]) setTimeout(() => { if (!S.f.audioCache[key]) prepareAudio(sentence).then((u) => (S.f.audioCache[key] = u)).catch(() => {}); }, 1200);
   }
 
+  // Voice form filler shared by Ask an Officer and Report Harvest: the farmer talks, the fields fill in, anything missing
+  // is asked out loud, the details are read back, and on "yes" the form is sent. Typing and the Send button still work.
+  function voiceFormBar(cfg) {
+    let session = 0, mode = "idle", manualStop = false, noHear = 0, fails = 0, asked = null, langSet = false;
+    const orb = h("button", { class: "orb2 orb-s", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
+      h("span", { class: "orb-ic" }, icon("mic", "#fff", 28)));
+    const status = h("div", { class: "vf-status", role: "status" });
+    const line = h("div", { class: "vf-line", "aria-live": "polite" });
+    const done = h("button", { type: "button", class: "btn btn-o btn-s", hidden: true, onclick: () => orb.click() });
+    Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
+    const live = (sid) => sid === session && document.body.contains(orb);
+    function setMode(m) {
+      mode = m;
+      orb.classList.toggle("live", m === "live"); orb.classList.toggle("busy", m === "busy"); orb.classList.toggle("speaking", m === "speaking");
+      if (m !== "live") orb.style.setProperty("--lvl", "0");
+      orb.setAttribute("aria-label", t("tap_to_talk"));
+      status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking_tap" : "fill_by_voice");
+      done.hidden = !(m === "live" || m === "speaking");
+      done.textContent = m === "live" ? t("done_talking") : t("stop_audio");
+    }
+    function halt() { session++; manualStop = false; if (Voice.rec && Voice.rec.state === "recording") Voice.stop(); stopAudio(); setMode("idle"); }
+    async function say(text, sid, spoken) { line.replaceChildren(h("span", { class: "msg app", text })); if (!live(sid)) return; setMode("speaking"); await sayAndWait(spoken || text); }
+    async function listen(sid) {
+      if (!live(sid) || (Voice.rec && Voice.rec.state === "recording")) return;
+      if (!Voice.supported()) { toast(t("voice_off")); return; }
+      manualStop = false;
+      try { await Voice.start((blob, heard) => onAudio(blob, heard, sid), { auto: true }); if (!live(sid)) { Voice.stop(); return; } setMode("live"); }
+      catch (e) { toast(t("mic_blocked")); setMode("idle"); }
+    }
+    async function onAudio(blob, heard, sid) {
+      const manual = manualStop; manualStop = false;
+      if (!live(sid)) return;
+      setMode("busy");
+      let r = null, err = null;
+      if (heard) { try { r = await Voice.transcribe(blob, langSet ? S.lang : "unknown"); } catch (e) { err = e; } }
+      if (!live(sid)) return;
+      if (err) { await say(err.message || t("voice_off"), sid); if (live(sid)) setMode("idle"); return; }
+      if (!r || !r.transcript || !r.transcript.trim()) {
+        if (manual) { setMode("idle"); return; }
+        noHear++; await say(t("did_not_hear"), sid); await wait(350);
+        if (live(sid) && noHear < 2) listen(sid); else if (live(sid)) setMode("idle");
+        return;
+      }
+      noHear = 0;
+      if (!langSet && r.language && LANG_NAMES[r.language]) { langSet = true; if (r.language !== S.lang) { setLang(r.language); renderChrome(); cfg.relabel(); } }
+      const text = r.transcript.trim();
+      line.replaceChildren(h("span", { class: "msg me", text }));
+      let fl = {};
+      if (asked !== "question") {
+        try { fl = (await api("/api/voice/form", { method: "POST", body: { form: cfg.form, transcript: text, language: S.lang, asked } })).fields; }
+        catch (e) { await say(e.message, sid); if (live(sid)) setMode("idle"); return; }
+      }
+      if (!live(sid)) return;
+      if (asked === "confirm") {
+        if (fl.yes_no === "yes") { setMode("idle"); asked = null; cfg.submit(); return; }
+        if (fl.yes_no === "no") { asked = null; await say(t("edit_then_send"), sid); if (live(sid)) setMode("idle"); return; }
+      }
+      if (asked === "consent" && fl.yes_no) {
+        if (fl.yes_no === "no") { asked = null; await say(t("consent_no"), sid); if (live(sid)) setMode("idle"); return; }
+        cfg.apply({ consent: true }, asked, text);
+      }
+      const changed = cfg.apply(fl, asked, text);
+      await next(sid, changed.length > 0);
+    }
+    async function next(sid, progress) {
+      if (!live(sid)) return;
+      const need = cfg.need();
+      fails = need && need === asked && !progress ? fails + 1 : 0;
+      asked = need || "confirm";
+      if (need) await say(t(cfg.ask(need)), sid);
+      else { const sum = cfg.summary(); await say(sum.text + " " + t("shall_send"), sid, sum.spoken + " " + t("shall_send")); }
+      if (!live(sid)) return;
+      await wait(350);
+      if (fails < 3) listen(sid); else setMode("idle");
+    }
+    orb.addEventListener("click", () => {
+      if (mode === "live") { manualStop = true; Voice.stop(); return; }
+      if (mode === "busy" || mode === "speaking") { halt(); return; }
+      halt(); fails = 0; noHear = 0;
+      if (asked) listen(session); else next(session, true);
+    });
+    setMode("idle");
+    return h("div", { class: "vf-bar" }, orb, h("div", { class: "vf-text" }, status, line), done);
+  }
+  const flashEl = (el) => { el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); };
+  const spacedPhone = (p) => p.replace(/\D/g, "").split("").join(" ");
+
   ROUTES.ask = (v) => {
     const f = S.f;
-    v.append(h("div", { class: "secHead" }, h("h1", { text: t("ask_title") })));
+    v.append(h("div", { class: "secHead" }, L("h1", "ask_title")));
     const q = h("textarea", { id: "q-text", maxlength: "1000" });
     const phone = h("input", { id: "q-phone", type: "tel", inputmode: "numeric", autocomplete: "tel", maxlength: "13", placeholder: "98XXXXXX10" });
     const dSel = h("select", { id: "q-district" });
-    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === (f.district || "krishna") ? true : null }, dName(d)));
+    dSel.append(L("option", "choose_district", { value: "" }));
+    for (const d of S.meta.districts) dSel.append(h("option", { value: d.id, selected: d.id === f.district ? true : null }, dName(d)));
     const consent = h("input", { type: "checkbox", id: "q-consent" });
     const err = h("div", { class: "err", role: "alert" });
     const state = h("div", { class: "note" });
@@ -1071,20 +1413,45 @@
       } catch (e) { toast(t("mic_blocked")); }
     });
     const send = h("button", { class: "btn btn-p", type: "submit" }, t("send"));
-    const form = h("form", { class: "card form", novalidate: true },
-      h("div", null, h("label", { for: "q-district", text: t("district") }), dSel),
-      h("div", null, h("label", { for: "q-text", text: t("type_question") }), h("div", { class: "row", style: "margin-bottom:8px" }, mic, state), q),
-      h("div", null, h("label", { for: "q-phone", text: t("phone") }), phone),
-      h("label", { class: "check", for: "q-consent" }, consent, h("span", { text: t("consent_text") })),
+    let askCrop = f.crop || null;
+    const bar = voiceFormBar({
+      form: "ask",
+      relabel: () => {},
+      need: () => (!dSel.value ? "district" : q.value.trim().length < 3 ? "question" : !/^(\+?91)?[6-9]\d{9}$/.test(phone.value.replace(/[\s-]/g, "")) ? "phone" : !consent.checked ? "consent" : null),
+      ask: (k) => ({ district: "ask_district", question: "ask_question", phone: "ask_phone", consent: "ask_consent" })[k],
+      apply: (fl, asked, text) => {
+        const ch = [];
+        if (fl.district) { dSel.value = fl.district; flashEl(dSel); ch.push("district"); }
+        if (fl.crop) askCrop = fl.crop;
+        if (asked === "question" && text) { q.value = text; flashEl(q); ch.push("question"); fromVoice = true; }
+        else if (fl.question && !q.value.trim()) { q.value = fl.question; flashEl(q); ch.push("question"); fromVoice = true; }
+        if (fl.phone) { phone.value = fl.phone; flashEl(phone); ch.push("phone"); }
+        if (fl.consent) { consent.checked = true; ch.push("consent"); }
+        return ch;
+      },
+      summary: () => {
+        const d = dSel.value ? dName(districtById(dSel.value)) : "";
+        const base = t("district") + ": " + d + ". " + t("your_question") + ": " + q.value.trim() + ". " + t("phone") + ": ";
+        return { text: base + phone.value + ".", spoken: base + spacedPhone(phone.value) + "." };
+      },
+      submit: () => form.requestSubmit(),
+    });
+    const form = h("form", { class: "card form", novalidate: true }, bar,
+      h("div", null, L("label", "district", { for: "q-district" }), dSel),
+      h("div", null, L("label", "type_question", { for: "q-text" }), h("div", { class: "row", style: "margin-bottom:8px" }, mic, state), q),
+      h("div", null, L("label", "phone", { for: "q-phone" }), phone),
+      h("label", { class: "check", for: "q-consent" }, consent, L("span", "consent_text")),
       err, h("div", null, send));
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); err.textContent = "";
+      if (!dSel.value) { err.textContent = t("need_district"); dSel.focus(); return; }
       if (q.value.trim().length < 3) { err.textContent = t("type_question"); q.focus(); return; }
       if (!/^(\+?91)?[6-9]\d{9}$/.test(phone.value.replace(/[\s-]/g, ""))) { err.textContent = t("phone"); phone.focus(); return; }
       if (!consent.checked) { err.textContent = t("consent_text"); return; }
       send.disabled = true;
       try {
-        const r = await api("/api/questions", { method: "POST", body: { district_id: dSel.value, phone: phone.value, language: S.lang, question: q.value, from_voice: fromVoice, consent: true, context_crop: f.crop, context_season: f.season } });
+        const r = await api("/api/questions", { method: "POST", body: { district_id: dSel.value, phone: phone.value, language: S.lang, question: q.value, from_voice: fromVoice, consent: true, context_crop: askCrop || f.crop || null, context_season: f.season || null } });
+        try { localStorage.setItem("ss_q_ref", r.ref_code); } catch (x) { /* ignore */ }
         v.replaceChildren(h("div", { class: "secHead" }, h("h1", { text: t("sent_title") })),
           h("div", { class: "ok-box stack" }, h("div", { text: t("your_ref") }), h("div", { class: "ref", text: r.ref_code }), h("div", { text: t("keep_ref") }),
             h("div", null, h("a", { class: "btn btn-p", href: "#status" }, t("nav_status")))));
@@ -1178,33 +1545,62 @@
   };
 
   ROUTES.report = (v) => {
-    v.append(h("div", { class: "secHead" }, h("h1", { text: t("report_title") })));
-    const dSel = h("select", { id: "r-district" }); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, dName(d)));
-    dSel.value = S.f.district || "krishna";
-    const cSel = h("select", { id: "r-crop" }); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
-    const sSel = h("select", { id: "r-season" }, h("option", { value: "kharif" }, t("kharif")), h("option", { value: "rabi" }, t("rabi")));
+    v.append(h("div", { class: "secHead" }, L("h1", "report_title")));
+    const dSel = h("select", { id: "r-district" }, L("option", "choose_district", { value: "" })); for (const d of S.meta.districts) dSel.append(h("option", { value: d.id }, dName(d)));
+    dSel.value = S.f.district || "";
+    const cSel = h("select", { id: "r-crop" }, L("option", "choose_crop", { value: "" })); for (const c of S.meta.crops) cSel.append(h("option", { value: c.id }, cropName(c.id)));
+    cSel.value = S.f.crop || "";
+    const sSel = h("select", { id: "r-season" }, L("option", "choose_season", { value: "" }), L("option", "kharif", { value: "kharif" }), L("option", "rabi", { value: "rabi" }));
+    sSel.value = S.f.season || "";
     const year = h("input", { id: "r-year", type: "number", min: "2020", max: "2030", value: String(new Date().getFullYear()) });
     const yq = h("input", { id: "r-yield", type: "number", min: "0", max: "500", step: "0.1" });
     const ref = h("input", { id: "r-ref", type: "text", maxlength: "12", placeholder: "SS-ABC234" });
     const probs = ["salt", "water_shortage", "flooding", "disease", "pests", "low_price", "no_buyer", "seed"];
     const boxes = probs.map((p) => h("input", { type: "checkbox", value: p, id: "p-" + p }));
     const err = h("div", { class: "err", role: "alert" });
-    const form = h("form", { class: "card form two", novalidate: true },
-      h("div", null, h("label", { for: "r-district", text: t("district") }), dSel),
-      h("div", null, h("label", { for: "r-crop", text: t("crop") }), cSel),
-      h("div", null, h("label", { for: "r-season", text: t("season") }), sSel),
-      h("div", null, h("label", { for: "r-year", text: t("year") }), year),
-      h("div", null, h("label", { for: "r-yield", text: t("yield_q") }), yq),
-      h("div", null, h("label", { for: "r-ref", text: t("ref_code") }), ref),
-      h("fieldset", { style: "border:0;padding:0;margin:0" }, h("legend", { style: "font-weight:600", text: t("problems") }),
-        h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, probs.map((p, i) => h("label", { class: "check", for: "p-" + p }, boxes[i], h("span", { text: t("prob_" + p) }))))),
-      err, h("div", null, h("button", { class: "btn btn-p", type: "submit" }, t("submit"))));
+    const bar = voiceFormBar({
+      form: "report",
+      relabel: () => {},
+      need: () => (!dSel.value ? "district" : !cSel.value ? "crop" : !sSel.value ? "season" : yq.value === "" ? "yield_q_acre" : null),
+      ask: (k) => ({ district: "ask_district", crop: "ask_crop_report", season: "ask_season", yield_q_acre: "ask_yield" })[k],
+      apply: (fl) => {
+        const ch = [];
+        if (fl.district) { dSel.value = fl.district; flashEl(dSel); ch.push("district"); }
+        if (fl.crop) { cSel.value = fl.crop; flashEl(cSel); ch.push("crop"); }
+        if (fl.season) { sSel.value = fl.season; flashEl(sSel); ch.push("season"); }
+        if (fl.year) { year.value = fl.year; flashEl(year); ch.push("year"); }
+        if (fl.yield_q_acre != null) { yq.value = fl.yield_q_acre; flashEl(yq); ch.push("yield"); }
+        for (const p of fl.problems || []) { const b = boxes[probs.indexOf(p)]; if (b && !b.checked) { b.checked = true; ch.push("p"); } }
+        return ch;
+      },
+      summary: () => {
+        const ps = boxes.filter((b) => b.checked).map((b) => t("prob_" + b.value));
+        const txt = t("district") + ": " + (dSel.value ? dName(districtById(dSel.value)) : "") + ". " + t("crop") + ": " + (cSel.value ? cropName(cSel.value) : "") + ". " +
+          t("season") + ": " + (sSel.value ? t(sSel.value) : "") + " " + year.value + ". " + t("yield_q") + ": " + yq.value + "." + (ps.length ? " " + t("problems") + ": " + ps.join(", ") + "." : "");
+        return { text: txt, spoken: txt };
+      },
+      submit: () => form.requestSubmit(),
+    });
+    const form = h("form", { class: "card form two", novalidate: true }, h("div", { class: "span2" }, bar),
+      h("div", null, L("label", "district", { for: "r-district" }), dSel),
+      h("div", null, L("label", "crop", { for: "r-crop" }), cSel),
+      h("div", null, L("label", "season", { for: "r-season" }), sSel),
+      h("div", null, L("label", "year", { for: "r-year" }), year),
+      h("div", null, L("label", "yield_q", { for: "r-yield" }), yq),
+      h("div", null, L("label", "ref_code", { for: "r-ref" }), ref),
+      h("fieldset", { style: "border:0;padding:0;margin:0" }, L("legend", "problems", { style: "font-weight:600" }),
+        h("div", { class: "stack", style: "gap:6px;margin-top:6px" }, probs.map((p, i) => h("label", { class: "check", for: "p-" + p }, boxes[i], L("span", "prob_" + p))))),
+      err, h("div", null, L("button", "submit", { class: "btn btn-p", type: "submit" })));
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); err.textContent = "";
+      if (!dSel.value) { err.textContent = t("need_district"); dSel.focus(); return; }
+      if (!cSel.value) { err.textContent = t("need_crop"); cSel.focus(); return; }
+      if (!sSel.value) { err.textContent = t("need_season"); sSel.focus(); return; }
       try {
         await api("/api/feedback", { method: "POST", body: { district_id: dSel.value, crop_id: cSel.value, season: sSel.value, year: Number(year.value),
           yield_q_acre: yq.value === "" ? null : Number(yq.value), problems: boxes.filter((b) => b.checked).map((b) => b.value), ref_code: ref.value || null } });
         v.replaceChildren(h("div", { class: "ok-box", text: t("thanks_report") }));
+        sayAndWait(t("thanks_report"));
       } catch (ex) { err.textContent = ex.message; }
     });
     v.append(form);
@@ -2048,6 +2444,7 @@
     try { const me = await api("/api/auth/me"); if (me.user) { S.user = me.user; S.csrf = me.csrf_token; } } catch (e) { /* signed out */ }
     window.addEventListener("hashchange", route);
     setupNavToggle();
+    setupDock();
     await route();
     loadTicker();
   }

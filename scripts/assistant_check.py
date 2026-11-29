@@ -30,7 +30,7 @@ with sync_playwright() as p:
         pg.route("**/api/voice/tts", lambda r: r.fulfill(status=503, content_type="application/json", body='{"detail":"off"}'))
         pg.goto(U + "/#home", wait_until="networkidle"); pg.evaluate("localStorage.setItem('ss_lang','en')"); pg.reload(wait_until="networkidle")
         pg.click(".orb2", force=True)
-        for _ in range(120):
+        for _ in range(240):
             pg.wait_for_timeout(500)
             if (not queue and pg.locator(".orb2.live").count() == 0 and pg.locator(".orb2.busy").count() == 0) or pg.locator(".best .crop").count():
                 pg.wait_for_timeout(2500)

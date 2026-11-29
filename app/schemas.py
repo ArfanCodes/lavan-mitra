@@ -272,3 +272,16 @@ class SpokenValues(BaseModel):
     @classmethod
     def ok(cls, v):
         return clean_text(v)
+
+
+class FormFillRequest(BaseModel):
+    form: Literal["ask", "report"]
+    transcript: str = Field(..., min_length=1, max_length=1500)
+    language: Lang = "en"
+    asked: Optional[Literal["district", "crop", "season", "year", "yield_q_acre", "problems", "question", "phone", "confirm",
+                            "consent"]] = None
+
+    @field_validator("transcript")
+    @classmethod
+    def ok(cls, v):
+        return clean_text(v)

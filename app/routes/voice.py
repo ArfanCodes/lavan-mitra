@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
 from app import config, security
-from app.schemas import TranslateRequest, TTSRequest, UnderstandRequest
+from app.schemas import FormFillRequest, TranslateRequest, TTSRequest, UnderstandRequest
 
 router = APIRouter(prefix="/api/voice")
 SARVAM = "https://api.sarvam.ai"
@@ -240,3 +240,101 @@ def understand(req: UnderstandRequest):
         return {"fields": _clean(raw), "by": "model", "english": None}
     # Model not reachable: send an English version so the page can match keywords on it.
     return {"fields": {}, "by": "keywords", "english": _to_english(req.transcript, req.language)}
+
+
+# ------------------------------------------------------------------ voice filling of the Ask an Officer and Report Harvest forms
+ALL_CROPS = {"rice": "rice or paddy", "csr_rice": "salt tolerant rice such as CSR 23, CSR 27, CSR 36", "wheat": "wheat",
+             "barley": "barley", "jowar": "jowar or sorghum", "mustard": "mustard or rai", "cotton": "cotton",
+             "quinoa": "quinoa", "salicornia": "salicornia or samphire"}
+PROBLEMS = {"salt": "salt damage", "water_shortage": "too little water or drought", "flooding": "flooding or waterlogging",
+            "disease": "crop disease", "pests": "pests or insects", "low_price": "low price at the market",
+            "no_buyer": "no buyer", "seed": "bad seed or seed not available"}
+FORM_PROMPTS = {
+    "ask": """You read what an Indian farmer said to fill a form that sends a question to the district agriculture officer.
+Reply with one JSON object only. Keys (null when not said):
+"district": one id from this list, or null: {districts}
+"place_heard": any place the farmer names, in English letters, or null.
+"crop": the crop they grow, one of {crops}, or null.
+"question": the farmer's question or problem for the officer, written as they said it, in the same language, without
+  their name, place or phone number; null if they did not say a question.
+"phone": their 10 digit mobile number as digits only, or null.
+"yes_no": "yes" if they agree or say yes, "no" if they refuse or say no, else null.
+Only use what the farmer said. Do not guess. {asked}""",
+    "report": """You read what an Indian farmer said to fill a harvest report form. Reply with one JSON object only.
+Keys (null when not said):
+"district": one id from this list, or null: {districts}
+"place_heard": any place the farmer names, in English letters, or null.
+"crop": the crop harvested, one of {crops}, or null.
+"season": "kharif" for monsoon or rainy season, "rabi" for winter or dry season, or null.
+"year": the year of the harvest as a 4 digit number, or null.
+"yield_q_acre": harvest in quintals per acre. If they give kilograms per acre divide by 100. If they give total quintals
+  and the number of acres, divide total by acres. If they give bags, use null. Else null.
+"problems": a list of the problems they had, using only these ids: {problems}; empty list if none said.
+"yes_no": "yes" if they agree or say yes, "no" if they say no, else null.
+Only use what the farmer said. Do not guess. {asked}""",
+}
+
+
+def _form_extract(form: str, text: str, asked: str | None) -> dict | None:
+    districts = "\n".join(f'  "{k}": {v}' for k, v in DISTRICT_HINTS.items())
+    crops = ", ".join(f'"{k}" ({v})' for k, v in (CROP_IDS if form == "ask" else ALL_CROPS).items())
+    hint = f"The farmer was just asked about: {asked}. A short answer is the answer to that question." if asked else ""
+    sys_prompt = (FORM_PROMPTS[form].replace("{districts}", districts).replace("{crops}", crops)
+                  .replace("{problems}", ", ".join(f'"{k}" ({v})' for k, v in PROBLEMS.items())).replace("{asked}", hint))
+    try:
+        r = _client.post(f"{SARVAM}/v1/chat/completions", headers=_headers(), timeout=20.0,
+                         json={"model": "sarvam-105b", "temperature": 0, "max_tokens": 700, "reasoning_effort": None,
+                               "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": text}]})
+    except httpx.HTTPError:
+        return None
+    if r.status_code != 200:
+        return None
+    content = (r.json().get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    a, b = content.find("{"), content.rfind("}")
+    try:
+        return json.loads(content[a:b + 1]) if a >= 0 and b > a else None
+    except ValueError:
+        return None
+
+
+def _clean_form(form: str, raw: dict) -> dict:
+    base = _clean({k: raw.get(k) for k in ("district", "place_heard", "phone", "yes_no")})
+    out = {k: v for k, v in base.items() if k in ("district", "place_heard", "phone", "yes_no")}
+    crops = CROP_IDS if form == "ask" else ALL_CROPS
+    if raw.get("crop") in crops:
+        out["crop"] = raw["crop"]
+    if form == "ask":
+        q = raw.get("question")
+        if isinstance(q, str) and len(q.strip()) >= 3:
+            out["question"] = clean_question(q)
+    else:
+        if raw.get("season") in ("kharif", "rabi"):
+            out["season"] = raw["season"]
+        try:
+            y = int(raw.get("year")) if raw.get("year") not in (None, "") else None
+        except (TypeError, ValueError):
+            y = None
+        if y is not None and 2015 <= y <= time.localtime().tm_year + 1:
+            out["year"] = y
+        try:
+            q = float(raw.get("yield_q_acre")) if raw.get("yield_q_acre") not in (None, "") else None
+        except (TypeError, ValueError):
+            q = None
+        if q is not None and 0 < q <= 500:
+            out["yield_q_acre"] = round(q, 1)
+        probs = raw.get("problems") if isinstance(raw.get("problems"), list) else []
+        out["problems"] = [p for p in dict.fromkeys(probs) if p in PROBLEMS]
+    return out
+
+
+def clean_question(q: str) -> str:
+    from app.schemas import clean_text
+    return clean_text(q.strip())[:1000]
+
+
+@router.post("/form", dependencies=[Depends(security.rate_limit("formfill", 30, 60)), Depends(security.same_origin)])
+def form_fill(req: FormFillRequest):
+    raw = _form_extract(req.form, req.transcript, req.asked)
+    if raw is None:
+        raise HTTPException(status_code=503, detail="Voice service is busy. Fill the form by hand.")
+    return {"fields": _clean_form(req.form, raw)}
