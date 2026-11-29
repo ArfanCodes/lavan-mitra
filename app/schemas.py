@@ -215,7 +215,8 @@ class TranslateRequest(BaseModel):
 class UnderstandRequest(BaseModel):
     transcript: str = Field(..., min_length=1, max_length=1000)
     language: Lang = "en"
-    asked: Optional[Literal["district", "crop", "season", "salt", "soil"]] = None
+    asked: Optional[Literal["district", "crop", "season", "salt", "soil", "village", "phone", "consent", "offer_soil",
+                            "confirm_phone", "question", "intent"]] = None
 
     @field_validator("transcript")
     @classmethod

@@ -80,7 +80,17 @@ EN = {
     "basis_unsure": "Usual salt on salty land in this district. Your field may have less salt.",
     "basis_no": "No salt signs seen, so the soil is taken as low salt.",
     "salt_no_problem": "Salt is not a problem for your current crop on this land.", "other_choice": "Another crop you could grow",
-    "ask_start": "Tap the green button and tell me your village, what you grow, the season, and if you see salt on your land.",
+    "ask_start": "Tap the button and tell me what you need: crop advice, a soil test, or a question for an officer.",
+    "ask_start_advice": "Tap the green button and tell me your village, what you grow, the season, and if you see salt on your land.",
+    "ask_intent": "How can I help you? You can ask for crop advice, book a soil test, or ask an officer a question.",
+    "ask_offer_soil": "You do not have soil details. Shall I book an officer to visit your field and test the soil? Please say yes or no.",
+    "ask_village": "What is the name of your village?", "ask_phone": "Please tell me your 10 digit mobile number.",
+    "ask_confirm_phone": "I heard this number:", "ask_question": "Please tell me your question for the officer.",
+    "ask_consent": "The agriculture officer of your district will see your number and call you. Do you agree?",
+    "consent_no": "Okay. I will not share your number.", "consent_short": "Call back", "agreed": "Agreed",
+    "go_status": "Opening your requests. Enter your reference number and the last 4 digits of your mobile.",
+    "go_notices": "Here are the notices for your district.", "go_report": "Opening the harvest report.",
+    "talk": "Speak", "act_soil": "Book a soil test", "how_help": "What do you need?",
     "ask_district": "Which village or district is your land in?",
     "ask_crop": "Which crop do you grow now? Rice, cotton, jowar, wheat or mustard?",
     "ask_season": "Is this for the monsoon season or the winter season?",
@@ -129,7 +139,7 @@ def main():
             print(lang, "done")
             CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=0), encoding="utf-8")
     OVERRIDES = {"ta": {"basis_no": "உப்பு அறிகுறிகள் எதுவும் தெரியவில்லை. மண்ணில் உப்பு குறைவு என்று எடுத்துக்கொள்ளப்பட்டது.", "SAFE": "பாதுகாப்பானது", "RISKY": "ஆபத்தானது", "OKAY": "பரவாயில்லை", "sal_c4": "மிக அதிக உப்புத்தன்மை"},
-                 "te": {"crop_rice": "వరి", "basis_no": "ఉప్పు గుర్తులు కనిపించలేదు. నేలలో ఉప్పు తక్కువగా ఉందని తీసుకున్నాం.", "sal_c0": "ఉప్పు లేదు", "sal_c1": "కొద్దిగా ఉప్పు", "sal_c2": "మధ్యస్థ ఉప్పు", "sal_c3": "ఎక్కువ ఉప్పు", "sal_c4": "చాలా ఎక్కువ ఉప్పు"},
+                 "te": {"nav_home": "హోమ్", "crop_rice": "వరి", "basis_no": "ఉప్పు గుర్తులు కనిపించలేదు. నేలలో ఉప్పు తక్కువగా ఉందని తీసుకున్నాం.", "sal_c0": "ఉప్పు లేదు", "sal_c1": "కొద్దిగా ఉప్పు", "sal_c2": "మధ్యస్థ ఉప్పు", "sal_c3": "ఎక్కువ ఉప్పు", "sal_c4": "చాలా ఎక్కువ ఉప్పు"},
                  "bn": {"basis_no": "লবণের কোনও চিহ্ন দেখা যায়নি। মাটিতে লবণ কম ধরা হয়েছে।", "sal_c0": "লবণাক্ত নয়", "sal_c1": "সামান্য লবণাক্ত", "sal_c2": "মাঝারি লবণাক্ত", "sal_c3": "বেশি লবণাক্ত", "sal_c4": "অত্যন্ত লবণাক্ত", "salt_in_soil": "আপনার মাটিতে লবণ", "crop_at_salt": "এই লবণে আপনার বর্তমান ফসল"},
                  "gu": {"basis_no": "મીઠાના કોઈ ચિહ્નો દેખાયા નથી. જમીનમાં મીઠું ઓછું ગણવામાં આવ્યું છે.", "sal_c3": "વધુ ખારું", "sal_c4": "અતિ ખારું"},
                  "hi": {"basis_no": "नमक के कोई निशान नहीं दिखे। मिट्टी में नमक कम माना गया है।", "sal_c3": "तेज़ नमकीन", "sal_c4": "अत्यधिक नमकीन"}}
@@ -142,7 +152,7 @@ def main():
     for lang, kv in OVERRIDES.items():
         out[lang].update(kv)
     for lang in out:  # answer buttons read as short labels, not sentences
-        for k in ("salt_card", "salt_yes", "salt_no", "salt_unsure"):
+        for k in ("salt_card", "salt_yes", "salt_no", "salt_unsure", "act_soil", "nav_ask", "nav_status", "nav_advice", "nav_home", "nav_notices", "talk"):
             out[lang][k] = out[lang][k].rstrip(" .।")
     for lang in out:  # keep brand names and placeholders intact
         for k in ("SAFE", "OKAY", "RISKY", "NO_DATA"):

@@ -4,6 +4,7 @@ The AI only listens, translates and speaks; it never produces advice or numbers.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import threading
 import time
@@ -137,21 +138,39 @@ DISTRICT_HINTS = {
     "bhavnagar": "Bhavnagar, Gujarat (Mahuva, Talaja, Ghogha)",
 }
 CROP_IDS = {"rice": "rice or paddy", "cotton": "cotton", "jowar": "jowar or sorghum", "wheat": "wheat", "mustard": "mustard or rai"}
-PROMPT = """You read what an Indian farmer said and fill a form. Reply with one JSON object only, no other text.
+PROMPT = """You read what an Indian farmer said to a farm advice app and fill a form. Reply with one JSON object only, no other text.
 Keys and allowed values:
+"intent": what the farmer wants to do: "advice" (which crop to grow, crop advice, or telling details about their land),
+  "soil_test" (book or request a soil test, an officer visit to the field, test my soil), "ask_officer" (ask or talk to an
+  agriculture officer), "status" (check a reply, a request, a reference number or soil test results), "notices" (news,
+  notices, announcements), "report" (report a harvest), or null if unclear.
 "district": one id from this list, or null if no place in the list is named or clearly meant:
 {districts}
-"place_heard": the village, town or district name the farmer said, in English letters, or null.
+"place_heard": any place the farmer names (village, town, city, district or state), in English letters, even if it is not in the list; else null.
 "crop": the crop the farmer grows NOW, one of {crops}, or null.
 "season": "kharif" for monsoon or rainy season or sowing in June to September; "rabi" for winter or dry season or sowing in October to February; or null.
-"salt": "yes" if the farmer says the land is salty, turns white, has salt crust, crops die in patches from salt, or water is salty or brackish; "no" if the farmer says there is no salt or the land is fine; "unsure" if the farmer says they do not know; "card" if the farmer says they have a Soil Health Card or soil test; or null if salt is not mentioned.
+"salt": "yes" if the farmer says the land is salty, turns white, has salt crust, crops die in patches from salt, or water is salty or brackish;
+  "no" if the farmer says there is no salt or the land is fine; "unsure" if the farmer does not know, or says they have no soil test or no soil details;
+  "card" if the farmer says they have a Soil Health Card or soil test; or null if not mentioned.
 "soil_ec": the EC number from a Soil Health Card or soil test if the farmer says one, else null.
+"phone": the farmer's 10 digit mobile number as digits only if they say one (numbers may be spoken as words in any language), else null.
+"yes_no": "yes" if the farmer agrees or says yes, okay, sure, haan, avunu, aamam; "no" if they refuse or say no; else null.
 Only use what the farmer actually said. Do not guess. {asked}"""
+
+
+ASKED_HINTS = {"district": "which village or district their land is in", "crop": "which crop they grow now", "season": "the season",
+               "salt": "whether they see salt on their land or have a Soil Health Card", "soil": "the EC value on their Soil Health Card",
+               "village": "the name of their village (put it in place_heard)", "phone": "their mobile number",
+               "consent": "whether they agree that the officer can see their number and call them (yes_no)",
+               "offer_soil": "whether they want an officer to visit and test their soil (yes_no)",
+               "confirm_phone": "whether the mobile number read back to them is correct (yes_no); they may also say the number again",
+               "question": "their question for the officer", "intent": "what they want to do"}
 
 
 def _llm_extract(text: str, asked: str | None) -> dict | None:
     districts = "\n".join(f'  "{k}": {v}' for k, v in DISTRICT_HINTS.items())
-    hint = f"The farmer was just asked about: {asked}. A short answer like a single word is the answer to that question." if asked else ""
+    hint = (f"The farmer was just asked about: {ASKED_HINTS.get(asked, asked)}. A short answer like a single word is the answer to that question."
+            if asked else "")
     sys_prompt = PROMPT.format(districts=districts, crops=", ".join(f'"{k}" ({v})' for k, v in CROP_IDS.items()), asked=hint)
     try:
         r = _client.post(f"{SARVAM}/v1/chat/completions", headers=_headers(), timeout=20.0,
@@ -190,6 +209,15 @@ def _clean(raw: dict) -> dict:
         out.setdefault("salt", "card")
     if isinstance(raw.get("place_heard"), str) and raw["place_heard"].strip():
         out["place_heard"] = raw["place_heard"].strip()[:60]
+    if raw.get("intent") in ("advice", "soil_test", "ask_officer", "status", "notices", "report"):
+        out["intent"] = raw["intent"]
+    digits = re.sub(r"\D", "", str(raw.get("phone") or ""))
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if re.fullmatch(r"[6-9]\d{9}", digits):
+        out["phone"] = digits
+    if raw.get("yes_no") in ("yes", "no"):
+        out["yes_no"] = raw["yes_no"]
     return out
 
 

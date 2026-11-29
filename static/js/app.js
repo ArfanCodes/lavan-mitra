@@ -36,6 +36,9 @@
     speaker: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
     stop: '<rect x="7" y="7" width="10" height="10" rx="1"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+    leaf: '<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l7-7"/>',
+    doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M10 12h5M10 16h5"/>',
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
   };
   function icon(name, color, size) {
@@ -120,30 +123,38 @@
         this.stream.getTracks().forEach((tr) => tr.stop());
         clearTimeout(this.timer); clearInterval(this.vad);
         if (this.ctx) { this.ctx.close().catch(() => {}); this.ctx = null; }
-        onStop(new Blob(this.chunks, { type: (this.rec.mimeType || "audio/webm").split(";")[0] }), this.heard);
+        // Long enough recordings always go to speech recognition; the level meter only decides when to stop.
+        const ms = Date.now() - (this.started || Date.now());
+        onStop(new Blob(this.chunks, { type: (this.rec.mimeType || "audio/webm").split(";")[0] }), this.heard || ms > 1500);
       };
+      this.started = Date.now();
       this.rec.start();
-      this.timer = setTimeout(() => this.stop(), 25000);
+      this.timer = setTimeout(() => this.stop(), 30000);
     },
-    // Stops by itself about 1.3 s after the farmer stops talking, or after 7 s if nothing was said.
+    // Stops by itself after the farmer has spoken and then stayed quiet for 2.2 s, or after 12 s with no speech.
+    // The quiet level of the room is measured in the first half second, so soft voices and noisy rooms both work.
     watchSilence() {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         this.ctx = new AC();
-        const an = this.ctx.createAnalyser(); an.fftSize = 1024;
+        const an = this.ctx.createAnalyser(); an.fftSize = 2048;
         this.ctx.createMediaStreamSource(this.stream).connect(an);
         const buf = new Float32Array(an.fftSize);
-        let floor = 0.01, quietSince = Date.now(); const begun = Date.now();
+        const begun = Date.now(); let floor = 0, n = 0, quietSince = Date.now(), loudRun = 0;
         this.vad = setInterval(() => {
           an.getFloatTimeDomainData(buf);
           let sum = 0; for (const x of buf) sum += x * x;
           const rms = Math.sqrt(sum / buf.length);
-          if (!this.heard) floor = Math.min(0.05, floor * 0.95 + rms * 0.05);
-          const loud = rms > Math.max(0.02, floor * 2.5);
-          if (loud) { this.heard = true; quietSince = Date.now(); }
           if (this.onLevel) this.onLevel(rms);
-          if (this.heard && Date.now() - quietSince > 1300) this.stop();
-          if (!this.heard && Date.now() - begun > 7000) this.stop();
+          const now = Date.now();
+          if (now - begun < 500) { floor = (floor * n + rms) / (n + 1); n++; return; }
+          const loud = rms > Math.max(0.004, floor * 2.2);
+          loudRun = loud ? loudRun + 1 : 0;
+          if (loudRun >= 2) this.heard = true;           // 0.2 s of sound counts as speech, not a click
+          if (loud) quietSince = now;
+          else if (!this.heard) floor = floor * 0.97 + rms * 0.03;
+          if (this.heard && now - quietSince > 2200) this.stop();
+          if (!this.heard && now - begun > 12000) this.stop();
         }, 100);
       } catch (e) { this.heard = true; /* no analyser: tap to stop */ }
     },
@@ -283,6 +294,18 @@
         h("span", { class: "uc-text" }, h("b", { text: S.user.display_name }), h("span", { class: "uc-meta" }, h("span", { class: "role-badge", text: ROLE[S.user.role] || S.user.role }), " " + where)),
         h("button", { class: "btn btn-o btn-s", type: "button", onclick: logout }, "Sign out")));
     }
+    let dock = $("#dock");
+    if (!S.user) {
+      if (!dock) { dock = h("nav", { id: "dock", class: "dock", "aria-label": t("nav_home") }); document.body.append(dock); }
+      const item = (id, ic, key) => h("a", { href: "#" + id, class: "dk" + (cur === id ? " on" : ""), "aria-current": cur === id ? "page" : null }, icon(ic, cur === id ? "#146C3B" : "#4A5560", 24), h("span", { text: t(key) }));
+      const talk = h("button", { type: "button", class: "dk talk", "aria-label": t("tap_to_talk"), onclick: () => {
+        const o = $(".orb2");
+        if (o) { o.scrollIntoView({ behavior: "smooth", block: "center" }); o.click(); return; }
+        S.autoListen = true; location.hash = "#home";
+      } }, h("span", { class: "talk-orb" }, icon("mic", "#fff", 26)), h("span", { text: t("talk") }));
+      dock.replaceChildren(item("home", "home", "nav_home"), item("advice", "leaf", "nav_advice"), talk, item("ask", "chat", "nav_ask"), item("status", "doc", "nav_status"));
+    } else if (dock) dock.remove();
+    document.body.classList.toggle("farmer", !S.user);
     const fl = $("#footer-links"); fl.replaceChildren();
     for (const [id, key] of navItems()) fl.append(h("a", { href: "#" + id }, navLabel(key)));
     document.body.classList.toggle("signed-in", !!S.user);
@@ -327,7 +350,10 @@
     const hash = (location.hash || "#home").slice(1) || "home";
     const name = ROUTES[hash] ? hash : "home";
     const view = $("#view");
+    if (Voice.rec && Voice.rec.state === "recording") Voice.stop();
+    S.voiceGen = (S.voiceGen || 0) + 1;
     view.replaceChildren();
+    view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
     renderChrome();
     $("#crumb").replaceChildren(name === "home" ? "" : h("span", null, h("a", { href: "#home", text: t("nav_home") }), " › " + navLabel(ALL_LABELS[name] || name)));
     $("#crumb").hidden = name === "home";
@@ -339,33 +365,16 @@
 
   // ================================================================== FARMER VIEWS
   ROUTES.home = async (v) => {
-    // Real Sentinel-2 imagery of the Krishna delta coast near Machilipatnam (aquaculture ponds and salty fields), from our tile cache
-    const tiles = [[2970, 1861], [2971, 1861], [2970, 1862], [2971, 1862]];
-    const photo = h("figure", { class: "hero-img" },
-      h("div", { class: "tile4" }, tiles.map(([x, y]) => h("img", { src: `/tiles/sat/12/${x}/${y}.jpg`, alt: "", width: "256", height: "256", loading: "eager", decoding: "async" }))),
-      h("figcaption", { text: "Krishna delta near Machilipatnam · Sentinel-2, 2021" }));
-    const hero = h("section", { class: "home-hero" },
-      h("div", { class: "hh-text" },
-        h("h1", { text: t("home_title") }),
-        S.lang === "hi" ? "" : h("p", { class: "hero-hi", lang: "hi", text: "लवण भूमि के लिए फसल सलाह" }),
-        h("div", { class: "rowacts" },
-          h("a", { class: "btn btn-p btn-lg", href: "#advice" }, icon("mic", "#fff", 20), t("btn_advice")),
-          h("a", { class: "btn btn-o btn-lg", href: "#ask" }, t("btn_ask"))),
-        h("div", { class: "lang-strip", "aria-label": t("language") }, Object.entries(LANG_NAMES).map(([code, name]) =>
-          h("button", { type: "button", lang: code, class: S.lang === code ? "on" : null, onclick: () => { setLang(code); S.f.audioCache = {}; route(); } }, name)))),
-      photo);
-    const svc = [["#advice", "mic", "btn_advice"], ["#ask", "chat", "btn_ask"], ["#notices", "bell", "btn_notices"], ["#status", "chat", "nav_status"], ["#report", "bell", "nav_report"]];
-    const services = h("section", { class: "home-sec" }, h("h2", { text: t("services") }),
-      h("div", { class: "svc-list" }, svc.map(([href, ic, key]) => h("a", { class: "svc", href }, h("span", { class: "svc-ic" }, icon(ic, "#146C3B", 22)), h("span", { class: "svc-t", text: t(key) }), h("span", { class: "svc-arrow", "aria-hidden": "true", text: "→" })))));
+    v.append(h("h1", { class: "home-q", text: t("home_title") }));
+    assistant(v, "home");
     const noticeList = h("div", { class: "notice-list" }, h("div", { class: "skel", style: "height:90px" }));
     const notices = h("section", { class: "home-sec" }, h("div", { class: "sec-row" }, h("h2", { text: t("notices_title") }), h("a", { href: "#notices", text: t("view_all") })), noticeList);
     const byState = {};
     for (const d of S.meta.districts) (byState[d.state] = byState[d.state] || []).push(d);
     const coverage = h("section", { class: "home-sec" }, h("h2", { text: t("coverage") }),
       h("div", { class: "cov" }, Object.entries(byState).map(([st, ds]) => h("div", { class: "cov-state" }, h("b", { text: st }), h("div", { class: "cov-d" }, ds.map((d) => h("span", { text: dName(d).split(" (")[0] })))))));
-    const kids = [hero, h("div", { class: "home-grid" }, services, notices), coverage];
-    if (!S.user) kids.push(h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
-    v.append(...kids);
+    v.append(h("div", { class: "home-grid" }, notices, coverage));
+    if (!S.user) v.append(h("p", { class: "staff-link" }, h("a", { href: "#login", text: t("staff_link") })));
     try {
       const rows = await api("/api/advisories?district_id=" + encodeURIComponent(S.f.district || "krishna"));
       noticeList.replaceChildren(...(rows.length ? rows.slice(0, 4).map((r) => h("a", { class: "notice", href: "#notices" }, h("span", { class: "n-date", text: new Date(r.created_at * 1000).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) }), h("span", { class: "n-t", text: r.title })))
@@ -395,7 +404,7 @@
     v.append(backBar(), h("div", { class: "secHead" }, h("h1", { text: t("nav_advice") })), stepper());
     if (f.step === 2) return adviceStep2(v);
     if (f.step === 4) return adviceStep4(v);
-    return adviceVoice(v);
+    return assistant(v, "advice");
   };
 
   // ---------------------------------------------------------------- soil test helpers
@@ -434,43 +443,82 @@
     if (num && (S.f.asked === "soil" || /card|ec\b|test/i.test(english || native))) { out.soil_ec = Number(num[1]); out.salt = "card"; }
     return out;
   }
-  function adviceVoice(v) {
+  // What the assistant still needs for the task in hand.
+  function nextNeed(f) {
+    if (!f.task) return "intent";
+    if (f.task === "advice") {
+      for (const k of NEEDS) if (!f[k]) return k;
+      if (f.salt === "card" && f.soil_ec == null) return "soil";
+      if (f.salt === "unsure" && f.offered == null) return "offer_soil";
+      return null;
+    }
+    if (!f.district) return "district";
+    if (f.task === "soil" && !f.place) return "village";
+    if (f.task === "ask" && !f.question) return "question";
+    if (!f.phone) return "phone";
+    if (!f.phoneOk) return "confirm_phone";
+    if (!f.consent) return "consent";
+    return null;
+  }
+  function resetTalk(f) {
+    Object.assign(f, { task: null, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, phone: null,
+      phoneOk: false, consent: false, question: null, offered: null, returnTo: null, asked: null, chat: null, langSet: false, advice: null });
+  }
+  // The voice assistant: the farmer says what they need; it fills the details, asks out loud for anything missing,
+  // and then shows advice, books a soil test, sends a question to the officer, or opens the right page.
+  function assistant(v, where) {
     const f = S.f;
+    if (where === "advice" && !f.task) f.task = "advice";
     const gen = S.voiceGen = (S.voiceGen || 0) + 1;
-    const alive = () => gen === S.voiceGen && location.hash === "#advice" && S.f.step === 1;
-    f.chat = f.chat || [{ who: "app", key: "ask_start" }];
-    let fails = 0, mode = "idle", skipAudio = false;
-    const cardBox = h("div");
+    const hash = location.hash || "#home";
+    const alive = () => gen === S.voiceGen && (location.hash || "#home") === hash;
+    f.chat = f.chat || [{ who: "app", key: f.task === "advice" ? "ask_start_advice" : "ask_start" }];
+    let fails = 0, mode = "idle", skipAudio = false, fresh = [];
     const chat = h("div", { class: "chat", role: "log", "aria-live": "polite" });
     const status = h("div", { class: "vstatus", role: "status" });
     const orb = h("button", { class: "orb2", type: "button" }, h("span", { class: "orb-core" }), h("span", { class: "orb-gloss" }),
       h("span", { class: "orb-ic" }, icon("mic", "#fff", 40)));
     const reflect = h("div", { class: "orb-reflect", "aria-hidden": "true" });
     Voice.onLevel = (rms) => orb.style.setProperty("--lvl", Math.min(1, rms * 14).toFixed(2));
-    const details = h("dl", { class: "vdetails" });
-    const go = h("button", { class: "btn btn-p btn-lg", type: "button", onclick: () => showAdvice() });
-    const byHand = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.step = 2; route(); } });
-    const cardBtn = h("button", { class: "btn btn-o card-up", type: "button", onclick: () => pickFile(onCard) });
-    const detailsHead = h("h2"), restart = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => {
-      stopAll(); Object.assign(f, { district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, asked: null, chat: null, langSet: false, advice: null }); route();
-    } });
-    let fresh = [];
+    const panel = h("div", { class: "lb-form" });
+
+    function row(k, label, val) { return [h("dt", { text: label }), h("dd", { class: (val ? "" : "miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })]; }
+    function actionChips() {
+      const chip = (ic, key, fn) => h("button", { type: "button", class: "act", onclick: fn }, icon(ic, "#1B6B34", 26), h("span", { text: t(key) }));
+      const start = (task) => () => { if (currentAudio) { currentAudio.pause(); currentAudio = null; } f.task = task; fails = 0; proceed(); };
+      return h("div", { class: "acts" },
+        chip("leaf", "nav_advice", start("advice")), chip("flask", "act_soil", start("soil")), chip("chat", "nav_ask", start("ask")),
+        chip("doc", "nav_status", () => { location.hash = "#status"; }), chip("bell", "nav_notices", () => { location.hash = "#notices"; }));
+    }
     function paint() {
       orb.setAttribute("aria-label", t("tap_to_talk"));
-      chat.replaceChildren(...f.chat.map((m) => h("div", { class: "msg " + m.who, lang: m.who === "me" ? m.lang || null : null }, m.key ? t(m.key) : m.text)));
+      chat.replaceChildren(...f.chat.map((m) => h("div", { class: "msg " + m.who + (m.ref ? " refmsg" : ""), lang: m.who === "me" ? m.lang || null : null }, m.key ? t(m.key) : m.text)));
       chat.scrollTop = chat.scrollHeight;
       const d = f.district ? districtById(f.district) : null;
-      const saltTxt = f.salt ? (f.salt === "card" ? t("salt_card") + (f.soil_ec != null ? " · EC " + f.soil_ec : "") : t("salt_" + f.salt)) : "";
-      const rows = [["district", t("district"), d ? dName(d) + " · " + d.state : ""], ["crop", t("grows_now"), f.crop ? cropName(f.crop) : ""],
-        ["season", t("season"), f.season ? t(f.season) : ""], ["salt", t("salt_q_short"), saltTxt]];
-      details.replaceChildren(...rows.flatMap(([k, label, val]) => [h("dt", { text: label }),
-        h("dd", { class: (val ? "" : "miss") + (fresh.includes(k) ? " filled" : ""), text: val || "…" })]));
+      const where = d ? dName(d) + " · " + d.state : "";
+      const kids = [];
+      const restart = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); resetTalk(f); route(); } }, t("start_again"));
+      if (!f.task) {
+        kids.push(h("div", { class: "lb-head" }, h("h2", { text: t("how_help") }), f.chat.length > 1 ? restart : null), actionChips());
+      } else if (f.task === "advice") {
+        const saltTxt = f.salt ? (f.salt === "card" ? t("salt_card") + (f.soil_ec != null ? " · EC " + f.soil_ec : "") : t("salt_" + f.salt)) : "";
+        const go = h("button", { class: "btn btn-p btn-lg", type: "button", disabled: !!missingField(f), onclick: () => showAdvice() }, t("show_advice"));
+        const cardBtn = h("button", { class: "btn btn-o card-up", type: "button", onclick: () => pickFile(onCard) }, icon("camera", "#1B6B34", 20), t("upload_card"));
+        const byHand = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.step = 2; if (location.hash === "#advice") route(); else location.hash = "#advice"; } }, t("choose_by_hand"));
+        kids.push(h("div", { class: "lb-head" }, h("h2", { text: t("your_details") }), restart),
+          h("dl", { class: "vdetails" }, row("district", t("district"), where), row("crop", t("grows_now"), f.crop ? cropName(f.crop) : ""),
+            row("season", t("season"), f.season ? t(f.season) : ""), row("salt", t("salt_q_short"), saltTxt)),
+          f.card ? soilTable(f.card) : null, h("div", { class: "rowacts" }, go, cardBtn, byHand));
+      } else {
+        const cancel = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.task = f.returnTo || null; f.returnTo = null; f.asked = null; route(); } }, t("back"));
+        kids.push(h("div", { class: "lb-head" }, h("h2", { text: t(f.task === "soil" ? "req_title" : "ask_title") }), cancel),
+          h("dl", { class: "vdetails" }, row("district", t("district"), where),
+            f.task === "soil" ? row("place", t("village"), f.place || "") : row("question", t("your_question"), f.question ? (f.question.length > 90 ? f.question.slice(0, 90) + "…" : f.question) : ""),
+            row("phone", t("phone"), f.phone ? f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + (f.phoneOk ? " ✓" : "") : ""),
+            row("consent", t("consent_short"), f.consent ? t("agreed") : "")));
+      }
+      panel.replaceChildren(...kids);
       fresh = [];
-      detailsHead.textContent = t("your_details"); restart.textContent = t("start_again");
-      go.textContent = t("show_advice"); go.disabled = !!missingField(f);
-      byHand.textContent = t("choose_by_hand");
-      cardBtn.replaceChildren(icon("camera", "#1B6B34", 20), t("upload_card"));
-      cardBox.replaceChildren(f.card ? soilTable(f.card) : "");
       setMode(mode);
     }
     function setMode(m) {
@@ -480,18 +528,15 @@
       status.textContent = t(m === "live" ? "listening" : m === "busy" ? "thinking" : m === "speaking" ? "speaking" : "tap_to_talk");
     }
     function stopAll() { S.voiceGen++; Voice.stop(); if (currentAudio) { currentAudio.pause(); currentAudio = null; } }
-    function showAdvice() { stopAll(); f.step = 4; f.showMore = false; f.advice = null; route(); }
+    function showAdvice() { stopAll(); f.step = 4; f.showMore = false; f.advice = null; if (location.hash === "#advice") route(); else location.hash = "#advice"; }
     async function listen() {
       if (!alive()) return;
       if (!Voice.supported()) { toast(t("voice_off")); return; }
       try { await Voice.start(onAudio, { auto: true }); setMode("live"); }
       catch (e) { toast(t("mic_blocked")); setMode("idle"); }
     }
-    async function say(key) {
-      f.chat.push({ who: "app", key }); paint();
-      if (!alive()) return;
-      setMode("speaking"); await sayAndWait(t(key));
-    }
+    async function say(key) { f.chat.push({ who: "app", key }); paint(); if (!alive()) return; setMode("speaking"); await sayAndWait(t(key)); }
+    async function sayText(text, spoken) { f.chat.push({ who: "app", text }); paint(); if (!alive()) return; setMode("speaking"); await sayAndWait(spoken || text); }
     async function onAudio(blob, heard) {
       if (!alive()) return;
       if (skipAudio) { skipAudio = false; return; }
@@ -499,22 +544,52 @@
       let r = null;
       if (heard) { try { r = await Voice.transcribe(blob, f.langSet ? S.lang : "unknown"); } catch (e) { r = null; } }
       if (!alive()) return;
-      if (!r || !r.transcript) { fails++; await say("did_not_hear"); if (fails < 3) listen(); else setMode("idle"); return; }
+      if (!r || !r.transcript || !r.transcript.trim()) { fails++; await say("did_not_hear"); if (fails < 3) listen(); else setMode("idle"); return; }
       if (!f.langSet && r.language && LANG_NAMES[r.language]) {
         f.langSet = true;
         if (r.language !== S.lang) { setLang(r.language); renderChrome(); }
       }
-      f.chat.push({ who: "me", text: r.transcript, lang: S.lang }); paint();
-      let u;
-      try { u = await api("/api/voice/understand", { method: "POST", body: { transcript: r.transcript, language: S.lang, asked: f.asked || null } }); }
-      catch (e) { u = { fields: {}, by: "keywords", english: "" }; }
+      await handle(r.transcript.trim());
+    }
+    async function handle(text) {
+      f.chat.push({ who: "me", text, lang: S.lang }); paint();
+      const asked = f.asked || null;
+      let fl = {};
+      if (asked !== "question") {
+        try {
+          const u = await api("/api/voice/understand", { method: "POST", body: { transcript: text, language: S.lang, asked } });
+          fl = u.by === "keywords" ? keywordFields(text, u.english) : u.fields;
+        } catch (e) { fl = keywordFields(text, ""); }
+      }
       if (!alive()) return;
-      const fl = u.by === "keywords" ? keywordFields(r.transcript, u.english) : u.fields;
+      let note = null;
+      if (!f.task || asked === "intent") {
+        const land = fl.district || fl.crop || fl.season || fl.salt;
+        const it = fl.intent || (land ? "advice" : null);
+        if (it === "status" || it === "notices" || it === "report") {
+          await say("go_" + it);
+          if (alive()) location.hash = "#" + it;
+          return;
+        }
+        if (it === "soil_test") f.task = "soil"; else if (it === "ask_officer") f.task = "ask"; else if (it === "advice") f.task = "advice";
+      }
+      if (asked === "question") { f.question = text; fresh.push("question"); }
+      if (asked === "offer_soil" && fl.yes_no) { f.offered = fl.yes_no === "yes"; if (f.offered) { f.returnTo = "advice"; f.task = "soil"; } }
+      if (asked === "confirm_phone") {
+        if (fl.phone && fl.phone !== f.phone) { f.phone = fl.phone; f.phoneOk = false; fresh.push("phone"); }
+        else if (fl.yes_no === "yes") { f.phoneOk = true; fresh.push("phone"); }
+        else if (fl.yes_no === "no") f.phone = null;
+      }
+      if (asked === "consent" && fl.yes_no) {
+        if (fl.yes_no === "yes") { f.consent = true; fresh.push("consent"); }
+        else { note = t("consent_no"); f.task = f.returnTo || null; f.returnTo = null; f.phone = null; f.phoneOk = false; }
+      }
       for (const k of NEEDS) if (fl[k]) { f[k] = fl[k]; fresh.push(k); }
       if (fl.soil_ec != null) { f.soil_ec = fl.soil_ec; f.salt = "card"; fresh.push("salt"); }
-      if (fl.place_heard) f.place = fl.place_heard;
+      if (fl.place_heard && (asked === "village" || !f.place)) { f.place = fl.place_heard; fresh.push("place"); }
+      if (fl.phone && asked !== "confirm_phone") { f.phone = fl.phone; f.phoneOk = false; fresh.push("phone"); }
       f.advice = null;
-      await proceed(fl.place_heard && !fl.district);
+      await proceed(fl.place_heard && !fl.district ? fl.place_heard : null, note);
     }
     async function onCard(file) {
       if (mode === "live") { skipAudio = true; Voice.stop(); }
@@ -524,21 +599,45 @@
         const r = await readCard(file);
         f.card = r.values; f.soil_ec = ec12Of(r.values); f.salt = "card"; fresh.push("salt");
         if (r.values.village && !f.place) f.place = r.values.village;
-        const msg = t("card_read") + " EC " + r.values.ec + " dS/m" + (r.values.ph != null ? ", pH " + r.values.ph : "") + ".";
-        f.chat.push({ who: "app", text: msg }); paint(); setMode("speaking"); await sayAndWait(msg);
-        await proceed(false);
+        await sayText(t("card_read") + " EC " + r.values.ec + " dS/m" + (r.values.ph != null ? ", pH " + r.values.ph : "") + ".");
+        await proceed();
       } catch (e) { f.chat.push({ who: "app", text: e.message }); paint(); setMode("idle"); }
     }
-    async function proceed(placeMissingIn) {
+    async function proceed(placeMissing, note) {
       if (!alive()) return;
-      const need = missingField(f);
-      const placeMissing = need === "district" && placeMissingIn;
+      const need = nextNeed(f);
       fails = need && need === f.asked && !fresh.length ? fails + 1 : 0;
       f.asked = need;
       paint();
-      if (!need) { await say("all_set"); if (alive()) showAdvice(); return; }
-      await say(placeMissing ? "not_covered" : "ask_" + need);
+      if (note) await sayText(note);
+      if (need === null) return finish();
+      if (need === "district" && placeMissing) await sayText(placeMissing + ": " + t("not_covered"));
+      else if (need === "confirm_phone") {
+        const spaced = f.phone.split("").join(" ");
+        await sayText(t("ask_confirm_phone") + " " + f.phone.replace(/(\d{5})(\d{5})/, "$1 $2") + ". " + t("is_this_right"), t("ask_confirm_phone") + " " + spaced + ". " + t("is_this_right"));
+      } else await say(need === "intent" ? "ask_intent" : "ask_" + need);
+      if (!alive()) return;
       if (fails < 3) listen(); else setMode("idle");
+    }
+    async function finish() {
+      if (f.task === "advice") { await say("all_set"); if (alive()) showAdvice(); return; }
+      setMode("busy");
+      try {
+        const task = f.task;
+        const ref = task === "soil"
+          ? (await api("/api/soil/request", { method: "POST", body: { district_id: f.district, phone: f.phone, language: S.lang, village: f.place || null,
+              crop: f.crop || null, season: f.season || null, salt_signs: f.salt || null, consent: true } })).ref_code
+          : (await api("/api/questions", { method: "POST", body: { district_id: f.district, phone: f.phone, language: S.lang, question: f.question,
+              from_voice: true, consent: true, context_crop: f.crop || null, context_season: f.season || null } })).ref_code;
+        try { localStorage.setItem(task === "soil" ? "ss_soil_ref" : "ss_q_ref", ref); } catch (e) { /* ignore */ }
+        const back = f.returnTo;
+        Object.assign(f, { task: back || null, returnTo: null, phone: null, phoneOk: false, consent: false, question: null, asked: null });
+        const head = t(task === "soil" ? "req_sent" : "sent_title") + ". " + t("your_ref") + ": ";
+        f.chat.push({ who: "app", text: head + ref + ". " + t("keep_ref"), ref }); paint();
+        setMode("speaking"); await sayAndWait(head + ref.split("").join(" ") + ". " + t("keep_ref"));
+        if (back === "advice" && alive()) { await say("all_set"); if (alive()) showAdvice(); return; }
+        setMode("idle");
+      } catch (e) { await sayText(e.message); setMode("idle"); }
     }
     orb.addEventListener("click", () => {
       if (mode === "live") { Voice.stop(); return; }
@@ -547,11 +646,9 @@
       fails = 0; listen();
     });
     v.append(h("div", { class: "card land-box vbox" },
-      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)),
-      h("div", { class: "lb-form" }, h("div", { class: "lb-head" }, detailsHead, restart), details,
-        cardBox,
-        h("div", { class: "rowacts" }, go, cardBtn, byHand))));
+      h("div", { class: "lb-voice" }, chat, h("div", { class: "orb-stage" }, orb, reflect, status)), panel));
     paint();
+    if (S.autoListen) { S.autoListen = false; setTimeout(() => { if (alive()) { if (f.task) proceed(); else listen(); } }, 250); }
   }
 
   function adviceStep2(v) {
@@ -960,7 +1057,7 @@
 
   ROUTES.status = (v) => {
     v.append(h("div", { class: "secHead" }, h("h1", { text: t("status_title") })));
-    let saved = ""; try { saved = localStorage.getItem("ss_soil_ref") || ""; } catch (e) { /* ignore */ }
+    let saved = ""; try { saved = localStorage.getItem("ss_soil_ref") || localStorage.getItem("ss_q_ref") || ""; } catch (e) { /* ignore */ }
     const ref = h("input", { id: "s-ref", type: "text", autocomplete: "off", placeholder: "SS-ABC234 / ST-ABC234", maxlength: "12", value: saved });
     const last4 = h("input", { id: "s-last4", type: "tel", inputmode: "numeric", maxlength: "4" });
     const err = h("div", { class: "err", role: "alert" }); const out = h("div", { class: "stack", style: "margin-top:14px" });
