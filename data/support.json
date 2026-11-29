@@ -1,0 +1,154 @@
+{
+  "_notes": {
+    "rule": "Every item was checked on an official or primary source on the date in last_verified. Nothing here is a promise that a farmer qualifies; the portal only says 'may be eligible' and lists what is missing. Final eligibility is decided by the scheme office.",
+    "states": "Central schemes apply in every covered state. State schemes are added per state after checking the state department site; none are listed yet.",
+    "availability": "open = applications accepted all year on the official route; seasonal = only before a cut-off date the state notifies each season; unknown = we could not confirm current availability."
+  },
+  "schemes": [
+    {
+      "id": "pm_kisan",
+      "name": "PM-KISAN (PM Kisan Samman Nidhi)",
+      "level": "central",
+      "category": ["income_support"],
+      "benefit": "Rs 6,000 a year paid into the bank account in three instalments.",
+      "eligibility": [
+        "Landholding farmer family (land in the family's name).",
+        "Not eligible: institutional landholders, families where a member paid income tax in the last assessment year, and other exclusions in the scheme guidelines (for example some government employees, pensioners and registered professionals)."
+      ],
+      "rules": {"needs_land_owner": true, "excludes_income_tax": true, "excludes_govt_employee": true},
+      "documents": ["Aadhaar", "Land record in your name", "Bank account linked with Aadhaar", "eKYC done (OTP on the portal, or biometric at a CSC centre)"],
+      "steps": ["Open pmkisan.gov.in and choose New Farmer Registration, or go to the nearest CSC centre.", "Enter Aadhaar, land and bank details.", "Finish eKYC: it is mandatory.", "Check progress with Know Your Status on the portal."],
+      "availability": "open",
+      "availability_note": "New Farmer Registration and eKYC are on the official portal.",
+      "apply_url": "https://pmkisan.gov.in/",
+      "sources": [{"title": "PM-KISAN official portal", "url": "https://pmkisan.gov.in/"}, {"title": "PM-KISAN FAQ (Department of Agriculture)", "url": "https://PMkisan.gov.in/Documents/RevisedFAQ.pdf"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "pmfby",
+      "name": "Pradhan Mantri Fasal Bima Yojana (crop insurance)",
+      "level": "central",
+      "category": ["insurance"],
+      "benefit": "Insurance for notified crops against crop loss. The farmer pays at most 2% of the sum insured for kharif food and oilseed crops, 1.5% for rabi, and 5% for commercial and horticulture crops.",
+      "eligibility": [
+        "All farmers growing notified crops in notified areas, including tenant farmers and sharecroppers.",
+        "Voluntary for farmers without a crop loan; farmers with a crop loan are enrolled through the bank."
+      ],
+      "rules": {"tenant_ok": true, "seasonal": true},
+      "documents": ["Aadhaar", "Land record, or tenancy / sowing certificate", "Bank passbook"],
+      "steps": ["Before the cut-off date for your season, apply on pmfby.gov.in, at a CSC centre, your bank or the insurance company.", "Choose the notified crop and area.", "Pay your share of the premium and keep the receipt."],
+      "availability": "seasonal",
+      "availability_note": "Each state notifies crops, areas and cut-off dates every season. We have not checked this season's dates for your state: check pmfby.gov.in or the agriculture office before the season starts.",
+      "apply_url": "https://pmfby.gov.in/",
+      "sources": [{"title": "PMFBY official portal", "url": "https://pmfby.gov.in/"}, {"title": "PIB background note on PMFBY (2025)", "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/aug/doc2025811604501.pdf"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "soil_health_card",
+      "name": "Soil Health Card (soil testing, under RKVY)",
+      "level": "central",
+      "category": ["soil"],
+      "benefit": "Soil test of your field and a Soil Health Card with fertiliser advice. Sources describe testing as free through the district nodal officer.",
+      "eligibility": ["All farmers."],
+      "rules": {},
+      "documents": ["Aadhaar or other ID", "Field location (survey number)"],
+      "steps": ["Contact the district agriculture office or nodal officer, or request a soil test in this portal.", "An officer takes the soil sample.", "Track the sample and print the card on soilhealth.dac.gov.in."],
+      "availability": "unknown",
+      "availability_note": "Sampling is done in campaigns that vary by district. Ask the agriculture office when the next one is.",
+      "apply_url": "https://soilhealth.dac.gov.in/",
+      "sources": [{"title": "Soil Health Card portal", "url": "https://soilhealth.dac.gov.in/"}, {"title": "myScheme: Soil Health and Fertility (RKVY)", "url": "https://www.myscheme.gov.in/schemes/rkvyshfshc"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "pdmc",
+      "name": "Per Drop More Crop (drip and sprinkler subsidy)",
+      "level": "central",
+      "category": ["irrigation"],
+      "benefit": "55% of the cost of a drip or sprinkler system for small and marginal farmers, 45% for other farmers. Some states add a top-up.",
+      "eligibility": ["Farmers with their own land or land on long lease, as set by the state.", "Small and marginal farmers get the higher share."],
+      "rules": {"needs_land_owner": true, "small_farmer_acres": 4.94},
+      "documents": ["Aadhaar", "Land record", "Bank account", "Water source details"],
+      "steps": ["Apply through the state horticulture or agriculture department (online portal or district office).", "A supplier gives a quotation and the field is inspected.", "The subsidy is paid after the system is installed and checked."],
+      "availability": "unknown",
+      "availability_note": "Run by each state, now under PM-RKVY. Check the state department for the current application window.",
+      "apply_url": "https://www.myscheme.gov.in/schemes/pmksypdmc",
+      "sources": [{"title": "myScheme: PMKSY Per Drop More Crop", "url": "https://www.myscheme.gov.in/schemes/pmksypdmc"}, {"title": "PIB document (August 2026) on Per Drop More Crop assistance", "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9732_20260829_12330401.pdf"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "kcc",
+      "name": "Kisan Credit Card with interest subvention",
+      "level": "central",
+      "category": ["credit"],
+      "benefit": "Short-term crop loans up to Rs 3 lakh at 7% interest; repaying on time earns up to 3% back, so the effective rate is 4%.",
+      "eligibility": ["Farmers, including tenant farmers and sharecroppers, as per the bank's KCC rules."],
+      "rules": {"tenant_ok": true},
+      "documents": ["Aadhaar", "Land record or tenancy proof", "Passport photo", "Bank account"],
+      "steps": ["Visit any bank branch that gives KCC, or apply through the bank's app.", "Fill the KCC form with land and crop details.", "The bank sets the limit from your crop and land."],
+      "availability": "open",
+      "availability_note": "Banks issue KCC all year. Budget 2025-26 announced raising the limit to Rs 5 lakh, but the RBI circular of 13 January 2026 still uses Rs 3 lakh.",
+      "apply_url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13270&Mode=0",
+      "sources": [{"title": "PIB: Cabinet approves continuation of the Modified Interest Subvention Scheme (May 2025)", "url": "https://pib.gov.in/PressReleasePage.aspx?PRID=2132139"}, {"title": "RBI notification on the interest subvention scheme", "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13270&Mode=0"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "pmmsy_seaweed",
+      "name": "PM Matsya Sampada Yojana: seaweed rafts and monolines",
+      "level": "central",
+      "category": ["coastal_livelihood"],
+      "benefit": "40% of the unit cost for general category, 60% for SC, ST and women beneficiaries. Unit cost listed as Rs 1,500 per seaweed raft and Rs 8,000 per monoline or tubenet unit (about 15 ropes of 25 m).",
+      "eligibility": ["Fishers, fish farmers, women's groups and others in coastal areas, as set by the state fisheries department."],
+      "rules": {"coastal_only": true, "higher_share_groups": ["sc", "st", "woman"]},
+      "documents": ["Aadhaar", "Caste certificate if SC or ST", "Bank account", "Group registration if applying as a self-help group"],
+      "steps": ["Contact the district fisheries office.", "Submit the beneficiary application with the unit you want (rafts or monolines).", "The state approves and releases assistance after the unit is set up."],
+      "availability": "unknown",
+      "availability_note": "Applications open in rounds set by each state fisheries department. Unit costs come from 2020 guideline tables; confirm current figures with the fisheries office.",
+      "apply_url": "https://pmmsy.dof.gov.in/",
+      "sources": [{"title": "PMMSY official portal", "url": "https://pmmsy.dof.gov.in/"}, {"title": "Rajya Sabha answer (August 2024): 40% general, 60% SC/ST/women", "url": "https://rsdebate.nic.in/bitstream/123456789/750844/1/PQ_265_07082024_U1816_p244_p246.pdf"}, {"title": "Vikaspedia (citing NFDB): seaweed raft and monoline unit costs", "url": "https://en.vikaspedia.in/viewcontent/agriculture/policies-and-schemes/fisheries-related/seaweed-culture?lgn=en"}],
+      "last_verified": "2026-11-29"
+    }
+  ],
+  "ngo": [
+    {
+      "id": "mssrf_coastal",
+      "name": "M S Swaminathan Research Foundation: coastal salinity work",
+      "organiser": "M S Swaminathan Research Foundation (MSSRF)",
+      "where": "Sirkazhi, Nagapattinam district, Tamil Nadu",
+      "states": ["TN"],
+      "what": "Research with coastal farmers on stopping sea-water intrusion: recharging groundwater, channelling canal water and desilting ponds. MSSRF also lists biosaline agriculture with halophytes among its coastal work.",
+      "eligibility": "Not published.",
+      "registration": "No open registration found. Contact MSSRF directly.",
+      "availability": "unknown",
+      "sources": [{"title": "TIGR2ESS programme (University of Cambridge): MSSRF deep-dive site, Sirkazhi", "url": "https://tigr2ess.globalfood.cam.ac.uk/node/392"}],
+      "last_verified": "2026-11-29"
+    }
+  ],
+  "training": [
+    {
+      "id": "cssri_training",
+      "name": "ICAR-CSSRI Karnal trainings on salt-affected land",
+      "organiser": "ICAR-Central Soil Salinity Research Institute, Karnal",
+      "where": "Karnal, Haryana",
+      "states": [],
+      "what": "Farmer meetings (Kisan Goshthi), input dealer trainings and short courses on managing salty and sodic soils and salt-tolerant varieties.",
+      "dates": "Past events found: 8 to 12 December 2025 (5-day training on salt-affected areas), 9 April 2026 (Kisan Goshthi on balanced fertiliser use), 22 May 2026 (input dealers). No upcoming date was confirmed.",
+      "availability": "unknown",
+      "link": "https://cssri.res.in/",
+      "sources": [{"title": "ICAR-CSSRI website", "url": "https://cssri.res.in/"}, {"title": "CSSRI input dealers programme report, May 2026", "url": "https://cssri.res.in/poxumyse/2026/06/Input-dealers-program-report.pdf"}, {"title": "CSSRI training brochure (December 2025 programme)", "url": "https://cssri.res.in/poxumyse/2025/11/new-Training-Brochure.pdf"}],
+      "last_verified": "2026-11-29"
+    },
+    {
+      "id": "tnau_csrc",
+      "name": "TNAU Coastal Saline Research Centre, Ramanathapuram",
+      "organiser": "Tamil Nadu Agricultural University",
+      "where": "Ramanathapuram, Tamil Nadu",
+      "states": ["TN"],
+      "what": "Research centre for coastal saline land, including crops and agroforestry suited to the coast. Contact the centre for farmer trainings and field days.",
+      "dates": "No published training dates found.",
+      "availability": "unknown",
+      "link": "https://tnau.ac.in/site/csrc-ramanathapuram",
+      "sources": [{"title": "TNAU: Coastal Saline Research Centre, Ramanathapuram", "url": "https://tnau.ac.in/site/csrc-ramanathapuram"}],
+      "last_verified": "2026-11-29"
+    }
+  ]
+}

@@ -83,3 +83,37 @@ def test_strategy_b_only_when_it_feeds_more():
                 assert r["b"]["people_acre"]["protein"] + (r["b"]["people_acre"]["iron"] or 0) > r["a"]["people_acre"]["protein"] + (r["a"]["people_acre"]["iron"] or 0)
             else:
                 assert "already feeds the most" in r["b_none"]
+
+
+# ---------------------------------------------------------------- Farmer Support & Opportunities
+def test_support_items_have_sources_and_dates():
+    from app.support import support_data
+    d = support_data()
+    for group in ("schemes", "ngo", "training"):
+        for x in d[group]:
+            assert x["sources"] and all(s["url"].startswith("https://") for s in x["sources"])
+            assert x["last_verified"] and x["availability"] in ("open", "seasonal", "unknown", "closed")
+
+
+def test_support_never_claims_without_answers_and_blocks_on_rules():
+    from app.support import match
+    r = match("ramnad", {})
+    st = {s["id"]: s["match"]["status"] for s in r["schemes"]}
+    assert st["pm_kisan"] == "need_info"          # land, tax and job answers missing
+    assert "verified" not in " ".join(st.values())
+    r = match("kachchh", {"land": "tenant", "income_tax": False, "govt_job": False})
+    st = {s["id"]: s["match"] for s in r["schemes"]}
+    assert st["pm_kisan"]["status"] == "not_eligible"
+    assert st["pmfby"]["status"] == "may_be_eligible" and st["kcc"]["status"] == "may_be_eligible"
+    r = match("kachchh", {"land": "own", "income_tax": True, "govt_job": False})
+    assert next(s for s in r["schemes"] if s["id"] == "pm_kisan")["match"]["status"] == "not_eligible"
+
+
+def test_support_endpoint():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    res = TestClient(app).post("/api/support/match", json={"district_id": "nagapattinam", "profile": {"land": "own"}})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["ngo"][0]["id"] == "mssrf_coastal"          # Tamil Nadu item first for a Tamil Nadu district
+    assert body["schemes"] and "Only the scheme office" in body["disclaimer"]

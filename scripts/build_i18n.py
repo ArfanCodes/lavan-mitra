@@ -131,6 +131,23 @@ EN = {
     "oil_title": "Oil quality", "oil_see": "See oil quality below", "soil_health": "Soil health", "not_measured": "Not measured",
     "ler_is": "Land equivalent ratio in the trial:", "trial_normal": "This trial was on normal soil, not on salt-affected land.",
     "rot_title": "Season after season", "rot_year": "Profit for the whole year per acre:",
+    "nav_support": "Schemes and support", "sup_title": "Schemes and support", "sup_about": "About you (answer what you can)",
+    "sup_land_q": "Whose land do you farm?", "land_own": "My family's land", "land_tenant": "Leased or shared land", "land_none": "No land",
+    "sup_acres": "Land size (acres)", "sup_tax_q": "Did anyone in your family pay income tax last year?", "sup_govt_q": "Is anyone in your family a government employee or pensioner?",
+    "ans_yes": "Yes", "ans_no": "No", "sup_group_q": "Are you", "grp_sc": "SC", "grp_st": "ST", "grp_woman": "A woman farmer", "grp_none": "None of these",
+    "sup_soil_tested": "My soil has been tested", "choose_district": "Choose your district",
+    "tab_schemes": "Government schemes", "tab_ngo": "NGO programmes", "tab_training": "Training and events",
+    "st_may": "You may be eligible", "st_need": "Answer more to check", "st_not": "Not eligible by the rules",
+    "av_open": "Applications open", "av_seasonal": "Apply before the season cut-off", "av_unknown": "Availability not confirmed", "av_closed": "Applications closed",
+    "sup_why": "Why it fits you", "sup_tell": "Tell us:", "sup_blocks": "Why not:", "sup_details": "Eligibility, documents and how to apply",
+    "sup_elig": "Who can apply", "sup_docs": "Documents", "sup_steps": "How to apply", "sup_apply": "Official website", "sup_visit": "Visit website",
+    "sup_sources": "Sources", "sup_checked": "Last checked:", "sup_save": "Save", "sup_unsave": "Remove", "sup_track": "Application status",
+    "trk_saved": "Saved", "trk_applied": "Applied", "trk_verified": "Eligibility verified by the office", "trk_approved": "Approved", "trk_rejected": "Rejected",
+    "sup_my": "My saved schemes", "sup_device": "Saved on this phone only.",
+    "sup_disclaimer": "This shows schemes you may be eligible for from your answers. Only the scheme office can confirm eligibility.",
+    "sup_state_note": "State schemes are not listed yet: only central schemes that apply in every state.",
+    "sup_none": "No verified programme found yet.", "sup_organiser": "Run by", "sup_dates": "Dates:", "sup_register": "How to join:",
+    "miss_land": "whose land you farm", "miss_income_tax": "income tax", "miss_govt_job": "government job or pension", "miss_district": "your district",
 }
 
 

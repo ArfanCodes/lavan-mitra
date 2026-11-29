@@ -740,3 +740,28 @@ body.signed-in .brand .n3{display:none}
 .rot-steps li b{display:inline-block;min-width:70px;margin-right:8px}
 .oil-facts{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
 a.src{font-size:13px;color:var(--muted);text-decoration:underline;overflow-wrap:anywhere}
+
+/* v32: Farmer Support & Opportunities */
+.sp-about summary{cursor:pointer;font-weight:700;font-size:18px;color:var(--navy)}
+.sp-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sp-tabs button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.sp-tabs button[aria-selected=true]{background:var(--green);border-color:var(--green);color:#fff}
+.sp-card h2{margin:0;font-size:19px}
+.sp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.sp-st{font-size:13px;font-weight:700;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.sp-st.g{background:#E3F1E7;color:#0F5130}
+.sp-st.a{background:#FDF1DC;color:#7A4A00}
+.sp-st.r{background:#FBE4E1;color:#8A1C14}
+.sp-benefit{font-size:17px;font-weight:600;margin:10px 0 6px}
+.sp-av{margin:0 0 8px;font-size:15px}
+.sp-card ul,.sp-card ol{margin:4px 0 10px;padding-left:20px;display:grid;gap:4px}
+.sp-miss{background:#FDF1DC;border-radius:8px;padding:8px 10px;margin:6px 0}
+.sp-block{background:#FBE4E1;border-radius:8px;padding:8px 10px;margin:6px 0}
+.sp-notes{color:#3A4651;font-size:15px}
+.sp-more{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.sp-more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
+.sp-src ul{padding-left:18px}
+.sp-acts{flex-wrap:wrap;gap:10px;margin-top:10px}
+.sp-track{gap:8px;flex-wrap:wrap}
+.sp-track select{max-width:240px}
+.sp-mine ul{margin:6px 0;padding-left:20px}

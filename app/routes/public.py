@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app import db, security
 from app.analysis import explain
 from app.engine import EngineError, LandInput, evaluate, load_data, public as public_result
-from app.schemas import FeedbackRequest, LandRequest, LookupRequest, QuestionRequest, StrategyRequest
+from app.schemas import FeedbackRequest, LandRequest, LookupRequest, QuestionRequest, StrategyRequest, SupportRequest
+from app.support import match as support_match
 from app.strategy import plans
 
 router = APIRouter(prefix="/api")
@@ -63,6 +64,11 @@ def advice_plans(req: StrategyRequest):
                                water_source=req.water_source, water_ec=req.water_ec), req.strategy, req.rotation)
     except EngineError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/support/match", dependencies=[Depends(security.rate_limit("support", 30, 60)), Depends(security.same_origin)])
+def support(req: SupportRequest):
+    return support_match(req.district_id, req.profile.model_dump())
 
 
 @router.get("/advisories")

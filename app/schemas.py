@@ -295,3 +295,18 @@ class FormFillRequest(BaseModel):
 
 class StressRequest(DeskRequest):
     preset: Literal["cyclone", "price_crash", "weak_monsoon"]
+
+
+class SupportProfile(BaseModel):
+    land: Optional[Literal["own", "tenant", "none"]] = None
+    acres: Optional[float] = Field(None, ge=0, le=1000)
+    income_tax: Optional[bool] = None
+    govt_job: Optional[bool] = None
+    group: Optional[Literal["sc", "st", "woman", "none"]] = None
+    brackish: bool = False
+    soil_tested: bool = False
+
+
+class SupportRequest(BaseModel):
+    district_id: Optional[DistrictId] = None
+    profile: SupportProfile = SupportProfile()

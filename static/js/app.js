@@ -285,7 +285,7 @@
   // ------------------------------------------------------------------ chrome: menu, who, ticker
   const ROUTES = {};
   function navItems() {
-    const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
+    const farmer = [["home", "nav_home"], ["advice", "nav_advice"], ["support", "nav_support"], ["ask", "nav_ask"], ["notices", "nav_notices"], ["status", "nav_status"]];
     if (!S.user) return farmer.concat([["report", "nav_report"], ["login", "nav_login"]]);
     const r = S.user.role;
     const staff = [["regions", "Regions"], ["desk", "Analysis"]];
@@ -327,7 +327,7 @@
     document.body.classList.toggle("signed-in", !!S.user);
   }
   const navLabel = (key) => (key.startsWith("nav_") ? t(key) : key);
-  const ALL_LABELS = { home: "nav_home", advice: "nav_advice", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
+  const ALL_LABELS = { home: "nav_home", advice: "nav_advice", support: "nav_support", ask: "nav_ask", notices: "nav_notices", status: "nav_status", report: "nav_report", login: "nav_login",
     inbox: "Farmer questions", fieldwork: "Field visits and soil tests", regions: "Regional overview", desk: "Analysis desk", tools: "Notices, visits and feedback", planner: "District planner", nutrition: "Nutrition", admin: "Admin" };
   function setupDock() {
     const hover = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -485,16 +485,18 @@
       focused = id;
       list.querySelectorAll(".cov-name").forEach((b) => b.classList.toggle("on", b.dataset.id === id));
       for (const [k, m] of Object.entries(marks)) m.setStyle({ fillColor: k === id ? "#F08A24" : "#146C3B", radius: k === id ? 10 : 7 });
-      if (map && pan && marks[id]) { map.flyTo(marks[id].getLatLng(), Math.max(map.getZoom(), 8), { duration: 0.7 }); marks[id].openTooltip(); }
+      if (map && pan && marks[id] && mapLive()) { map.flyTo(marks[id].getLatLng(), Math.max(map.getZoom(), 8), { duration: 0.7 }); marks[id].openTooltip(); }
     }
+    const mapLive = () => document.body.contains(mapEl) && mapEl.clientWidth > 0 && mapEl.clientHeight > 0;
     function fly() {
-      if (!map) return;
+      if (!map || !mapLive()) return;   // left the page before the map loaded: a zero-size map gives NaN zoom
       const pts = S.meta.districts.filter((d) => sel === "all" || d.state_code === sel).map((d) => [d.lat, d.lon]);
       map.flyToBounds(L.latLngBounds(pts).pad(sel === "all" ? 0.15 : 0.6), { duration: 0.8, maxZoom: 8 });
     }
     (async () => {
       try {
         await loadLeaflet();
+        if (!document.body.contains(mapEl)) return;
         map = L.map(mapEl, { scrollWheelZoom: false, zoomSnap: 0.25, attributionControl: true }).setView([18, 80], 4.5);
         map.attributionControl.setPrefix(false);
         L.tileLayer(SAT_URL, { maxNativeZoom: 14, maxZoom: 14, attribution: SAT_ATTR }).addTo(map);
@@ -502,7 +504,7 @@
           marks[d.id] = L.circleMarker([d.lat, d.lon], { radius: 7, color: "#fff", weight: 2, fillColor: "#146C3B", fillOpacity: 1 })
             .addTo(map).bindTooltip(dName(d).split(" (")[0]).on("click", () => { if (sel !== "all" && d.state_code !== sel) { sel = d.state_code; drawTabs(); drawList(); } focus(d.id, false); });
         }
-        setTimeout(() => { map.invalidateSize(); fly(); }, 80);
+        setTimeout(() => { if (!mapLive()) return; map.invalidateSize(); fly(); }, 80);
       } catch (e) { mapEl.replaceChildren(h("div", { class: "note", text: t("error_generic") })); }
     })();
     drawTabs(); drawList();
@@ -1733,6 +1735,124 @@
     dSel.addEventListener("change", load);
     v.append(h("label", { for: "n-district", text: t("district") }), dSel, list);
     await load();
+  };
+
+  // ---------------------------------------------------------------- Farmer Support & Opportunities
+  // Verified schemes, NGO work and trainings. "May be eligible" only; the scheme office decides. Saved items and their
+  // status stay on this phone (browser storage), never on our server.
+  const TRACK_KEY = "lm_support_track", PROF_KEY = "lm_support_profile";
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
+  ROUTES.support = async (v) => {
+    v.append(h("div", { class: "secHead" }, Lt("h1", "sup_title")));
+    const P = Object.assign({ district: S.f.district || null, land: null, acres: null, income_tax: null, govt_job: null, group: null, brackish: !!S.f.brackish, soil_tested: S.f.salt === "card" }, store.get(PROF_KEY, {}));
+    if (!P.district && S.f.district) P.district = S.f.district;
+    const track = store.get(TRACK_KEY, {});
+    let tab = "schemes", last = null;
+    const dSel = h("select", { id: "sp-d" }, h("option", { value: "" }, t("choose_district")), S.meta.districts.map((d) => h("option", { value: d.id, selected: d.id === P.district ? true : null }, dName(d) + ", " + d.state)));
+    const seg = (key, opts) => {
+      const box = h("div", { class: "crops", role: "group", "aria-labelledby": "sp-" + key + "-l" });
+      const btns = opts.map(([val, lab]) => h("button", { type: "button", class: "cropb", "data-v": String(val), "aria-pressed": String(P[key] === val), onclick: () => {
+        P[key] = P[key] === val ? null : val; btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(P[key])))); run();
+      } }, Lt("span", lab)));
+      box.append(...btns);
+      return h("div", { class: "span2" }, Lt("label", key === "land" ? "sup_land_q" : key === "income_tax" ? "sup_tax_q" : key === "govt_job" ? "sup_govt_q" : "sup_group_q", { id: "sp-" + key + "-l" }), box);
+    };
+    const acres = h("input", { id: "sp-acres", type: "number", min: "0", max: "1000", step: "0.1", inputmode: "decimal", value: P.acres ?? "" });
+    acres.addEventListener("change", () => { P.acres = acres.value === "" ? null : Number(acres.value); run(); });
+    const chk = (key, lab) => { const c = h("input", { type: "checkbox", id: "sp-" + key }); c.checked = !!P[key]; c.addEventListener("change", () => { P[key] = c.checked; run(); }); return h("label", { class: "check", for: "sp-" + key }, c, Lt("span", lab)); };
+    dSel.addEventListener("change", () => { P.district = dSel.value || null; run(); });
+    const about = h("details", { class: "card sp-about", open: !P.land ? true : null },
+      h("summary", null, Lt("span", "sup_about")),
+      h("div", { class: "form two", style: "margin-top:12px" },
+        h("div", { class: "span2" }, h("label", { for: "sp-d", text: t("district") }), dSel),
+        seg("land", [["own", "land_own"], ["tenant", "land_tenant"], ["none", "land_none"]]),
+        h("div", null, Lt("label", "sup_acres", { for: "sp-acres" }), acres),
+        seg("income_tax", [[true, "ans_yes"], [false, "ans_no"]]),
+        seg("govt_job", [[true, "ans_yes"], [false, "ans_no"]]),
+        seg("group", [["sc", "grp_sc"], ["st", "grp_st"], ["woman", "grp_woman"], ["none", "grp_none"]]),
+        h("div", { class: "span2 stack", style: "gap:8px" }, chk("brackish", "brackish_q"), chk("soil_tested", "sup_soil_tested"))));
+    const tabs = h("div", { class: "sp-tabs", role: "tablist" });
+    const mine = h("div");
+    const list = h("div", { class: "stack", style: "margin-top:12px" });
+    const foot = h("p", { class: "note" });
+    v.append(about, mine, tabs, list, foot);
+
+    const STATUS = { may_be_eligible: ["st_may", "g"], need_info: ["st_need", "a"], not_eligible: ["st_not", "r"] };
+    const AVAIL = { open: "av_open", seasonal: "av_seasonal", unknown: "av_unknown", closed: "av_closed" };
+    const TRACK = ["trk_saved", "trk_applied", "trk_verified", "trk_approved", "trk_rejected"];
+    const dateTxt = (d) => new Date(d + "T00:00:00").toLocaleDateString(S.lang === "en" ? "en-IN" : S.lang + "-IN", { day: "numeric", month: "long", year: "numeric" });
+    const srcList = (item) => h("div", { class: "sp-src" }, Lt("b", "sup_sources"), h("ul", null, item.sources.map((s) => h("li", null, h("a", { href: s.url, target: "_blank", rel: "noopener", class: "src", text: s.title })))),
+      h("p", { class: "note" }, Lt("span", "sup_checked"), " " + dateTxt(item.last_verified)));
+    function trackBox(item) {
+      const cur = track[item.id];
+      const sel = h("select", { "aria-label": t("sup_track") }, TRACK.map((k) => h("option", { value: k, selected: cur && cur.status === k ? true : null }, t(k))));
+      sel.addEventListener("change", () => { track[item.id] = { name: item.name, status: sel.value, at: Date.now() }; store.set(TRACK_KEY, track); paintMine(); });
+      const save = h("button", { class: "btn btn-o btn-s", type: "button" }, t(cur ? "sup_unsave" : "sup_save"));
+      save.addEventListener("click", () => { if (track[item.id]) delete track[item.id]; else track[item.id] = { name: item.name, status: "trk_saved", at: Date.now() }; store.set(TRACK_KEY, track); paintMine(); paint(); });
+      return h("div", { class: "row sp-track" }, save, cur ? sel : null);
+    }
+    function schemeCard(s) {
+      const m = s.match, [stKey, tone] = STATUS[m.status];
+      const texts = [s.benefit, s.availability_note].concat(m.why, m.notes, m.blocks, s.eligibility, s.documents, s.steps);
+      const els = texts.map((x) => h("span", { text: x }));
+      translateList(texts.slice(0, 20)).then((tr) => tr.forEach((x, i) => (els[i].textContent = x)));
+      let k = 0; const take = (n) => els.slice(k, (k += n));
+      const [benefit, avNote] = take(2), why = take(m.why.length), notes = take(m.notes.length), blocks = take(m.blocks.length);
+      const elig = take(s.eligibility.length), docs = take(s.documents.length), steps = take(s.steps.length);
+      const listen = h("button", { class: "btn btn-n btn-s", type: "button" }, icon("speaker", "#fff", 18), t("listen"));
+      listen.addEventListener("click", () => speak(s.name + ". " + benefit.textContent, listen));
+      return h("article", { class: "card sp-card" },
+        h("div", { class: "sp-head" }, h("h2", { text: s.name }), h("span", { class: "sp-st " + tone, text: t(stKey) })),
+        h("p", { class: "sp-benefit" }, benefit),
+        h("p", { class: "sp-av" }, h("b", { text: t(AVAIL[s.availability]) + ". " }), avNote),
+        why.length ? h("div", null, Lt("b", "sup_why"), h("ul", null, why.map((e) => h("li", null, e)))) : null,
+        m.missing.length ? h("div", { class: "sp-miss" }, Lt("b", "sup_tell"), " " + m.missing.map((x) => t("miss_" + x)).join(", ")) : null,
+        blocks.length ? h("div", { class: "sp-block" }, Lt("b", "sup_blocks"), h("ul", null, blocks.map((e) => h("li", null, e)))) : null,
+        notes.length ? h("ul", { class: "sp-notes" }, notes.map((e) => h("li", null, e))) : null,
+        h("details", { class: "sp-more" }, h("summary", null, Lt("span", "sup_details")),
+          Lt("b", "sup_elig"), h("ul", null, elig.map((e) => h("li", null, e))),
+          Lt("b", "sup_docs"), h("ul", null, docs.map((e) => h("li", null, e))),
+          Lt("b", "sup_steps"), h("ol", null, steps.map((e) => h("li", null, e))),
+          srcList(s)),
+        h("div", { class: "row sp-acts" }, h("a", { class: "btn btn-p btn-s", href: s.apply_url, target: "_blank", rel: "noopener" }, t("sup_apply")), listen, trackBox(s)));
+    }
+    function otherCard(x, kind) {
+      const texts = [x.what, kind === "ngo" ? x.eligibility : x.dates, kind === "ngo" ? x.registration : x.where];
+      const els = texts.map((y) => h("span", { text: y }));
+      translateList(texts).then((tr) => tr.forEach((y, i) => (els[i].textContent = y)));
+      return h("article", { class: "card sp-card" },
+        h("div", { class: "sp-head" }, h("h2", { text: x.name }), h("span", { class: "sp-st a", text: t(AVAIL[x.availability]) })),
+        h("p", { class: "note" }, Lt("span", "sup_organiser"), ": " + x.organiser + " · " + x.where),
+        h("p", null, els[0]),
+        h("p", null, Lt("b", kind === "ngo" ? "sup_elig" : "sup_dates"), " ", els[1]),
+        kind === "ngo" ? h("p", null, Lt("b", "sup_register"), " ", els[2]) : null,
+        srcList(x),
+        h("div", { class: "row sp-acts" }, x.link ? h("a", { class: "btn btn-o btn-s", href: x.link, target: "_blank", rel: "noopener" }, t("sup_visit")) : null, trackBox(x)));
+    }
+    function paintMine() {
+      const ids = Object.keys(track);
+      if (!ids.length) { mine.replaceChildren(); return; }
+      mine.replaceChildren(h("section", { class: "card sp-mine", "aria-labelledby": "sp-mine-h" }, Lt("h2", "sup_my", { id: "sp-mine-h" }),
+        h("ul", null, ids.map((id) => h("li", null, h("b", { text: track[id].name }), " · " + t(track[id].status)))), Lt("p", "sup_device", { class: "note" })));
+    }
+    function paint() {
+      if (!last) return;
+      tabs.replaceChildren(...[["schemes", "tab_schemes", last.schemes.length], ["ngo", "tab_ngo", last.ngo.length], ["training", "tab_training", last.training.length]].map(([k, lab, n]) =>
+        h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), "aria-pressed": String(tab === k), onclick: () => { tab = k; paint(); } }, t(lab) + " (" + n + ")")));
+      const items = tab === "schemes" ? last.schemes.map(schemeCard) : last[tab].map((x) => otherCard(x, tab));
+      list.replaceChildren(...items);
+      if (tab === "schemes") list.prepend(h("p", { class: "note" }, t("sup_disclaimer") + " " + t("sup_state_note")));
+      if (tab !== "schemes" && !last[tab].length) list.append(Lt("p", "sup_none", { class: "disc" }));
+    }
+    async function run() {
+      store.set(PROF_KEY, P);
+      try {
+        last = await api("/api/support/match", { method: "POST", body: { district_id: P.district || null, profile: { land: P.land, acres: P.acres, income_tax: P.income_tax, govt_job: P.govt_job, group: P.group, brackish: !!P.brackish, soil_tested: !!P.soil_tested } } });
+        paint();
+      } catch (e) { list.replaceChildren(h("div", { class: "disc", text: e.message })); }
+    }
+    paintMine();
+    await run();
   };
 
   ROUTES.report = (v) => {
