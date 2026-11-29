@@ -120,6 +120,17 @@ EN = {
     "st_sample_collected": "Soil sample taken", "st_results_ready": "Results ready", "st_visit_on": "Visit date",
     "st_waiting": "The officer will call you to fix a visit. Results will appear here.", "soil_results": "Your soil test results",
     "use_results": "Use these results for crop advice", "officer_note": "Officer's advice",
+    "strat_q": "How do you want to farm this season?", "strat_single": "One crop", "strat_multi": "Crop mix",
+    "rot_q": "Also plan the next season", "plan_title": "Your cropping plan", "no_price_for": "No market price for",
+    "nut_protein": "Protein", "nut_iron": "Iron", "nut_zinc": "Zinc", "nut_title": "Food from one acre",
+    "nut_note": "Food from one acre: how many people's yearly need is met by one acre's harvest at your salt level.",
+    "mkt_sure": "Sure buyer", "mkt_some": "Some buyers", "mkt_few": "Few buyers", "market": "Market",
+    "multi_none": "No field-tested crop mix fits this season and this land. Growing one crop is the tested choice here.",
+    "multi_less": "On this land the crop mix earns less than one crop. Choose the mix if you want more food from the same acre.",
+    "fw_need": "Fresh water needed",
+    "oil_title": "Oil quality", "oil_see": "See oil quality below", "soil_health": "Soil health", "not_measured": "Not measured",
+    "ler_is": "Land equivalent ratio in the trial:", "trial_normal": "This trial was on normal soil, not on salt-affected land.",
+    "rot_title": "Season after season", "rot_year": "Profit for the whole year per acre:",
 }
 
 

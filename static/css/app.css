@@ -721,3 +721,22 @@ body.signed-in .brand .n3{display:none}
 .home-right .cov-sec{margin-top:0}
 .home-right .cov-split{grid-template-columns:minmax(0,1fr)}
 .home-right .cov-map{order:-1;height:300px}
+
+/* v30: cropping strategy and plan comparison */
+.strat-opts .cropb{min-width:120px}
+.plancard h2{margin:0 0 12px}
+.ptable-wrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.ptable{width:100%;border-collapse:collapse;font-size:15px;min-width:420px}
+.ptable th,.ptable td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--line)}
+.ptable thead th{font-weight:600;color:var(--muted);font-size:13px}
+.ptable thead th b{display:block;color:var(--navy);font-size:16px;margin-top:2px}
+.ptable tbody th{font-weight:600;color:#3A4651;width:120px}
+.ptable .pick{background:#F1F7F2}
+.ptable .lbl{margin-top:6px;font-size:12px;padding:2px 10px}
+.mixinfo,.rotbox,.oilbox{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.mixinfo p,.rotbox p{margin:6px 0}
+.rotbox h3,.oilbox h3{margin:0 0 8px;font-size:17px}
+.rot-steps{margin:0;padding-left:22px;display:grid;gap:8px}
+.rot-steps li b{display:inline-block;min-width:70px;margin-right:8px}
+.oil-facts{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+a.src{font-size:13px;color:var(--muted);text-decoration:underline;overflow-wrap:anywhere}

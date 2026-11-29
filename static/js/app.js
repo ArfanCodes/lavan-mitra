@@ -668,7 +668,7 @@
             row("season", t("season"), f.season ? t(f.season) : ""), row("salt", t("salt_q_short"), saltTxt),
             f.brackish ? row("water", t("brackish_q"), t("salt_yes").split(",")[0] + (f.water_ec != null ? " · EC " + f.water_ec + " dS/m" : "")) : null,
             f.salt === "card" && f.soil_ec != null ? row("soil", t("soil_card_value"), "EC " + f.soil_ec + " dS/m") : null),
-          f.card ? soilTable(f.card) : null, h("div", { class: "vb-acts" }, go, cardBtn, byHand));
+          f.card ? soilTable(f.card) : null, strategyPicker(f, "vf"), h("div", { class: "vb-acts" }, go, cardBtn, byHand));
       } else {
         const cancel = h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { stopAll(); f.task = f.returnTo || null; f.returnTo = null; f.asked = null; route(); } }, t("back"));
         kids.push(h("div", { class: "lb-head" }, h("h2", { text: t(f.task === "soil" ? "req_title" : "ask_title") }), cancel),
@@ -980,7 +980,7 @@
         h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
         h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox),
         h("div", { class: "span2" }, h("label", { id: "salt-q", text: t("salt_q") }), saltBox),
-        soilWrap, brackishWrap),
+        soilWrap, brackishWrap, strategyPicker(f, "hf")),
         formErr,
         h("div", { class: "rowacts" },
           h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
@@ -1006,6 +1006,79 @@
       h("div", { class: "meter-bar" }, edges.slice(0, -1).map((a, i) => h("span", { class: "seg s" + i, style: "width:" + ((edges[i + 1] - a) / SCALE_MAX * 100) + "%" })),
         h("span", { class: "meter-pin", style: "left:" + pos + "%" })),
       h("div", { class: "meter-ticks" }, [2, 4, 8, 16].map((x) => h("span", { style: "left:" + (x / SCALE_MAX * 100) + "%", text: String(x) }))));
+  }
+
+  // Results: one crop vs tested crop mixes side by side, the optional Kharif-to-Rabi rotation, and oil quality facts.
+  function plansCard(plansP, f) {
+    const card = h("section", { class: "card plancard", "aria-labelledby": "plan-h" }, Lt("h2", "plan_title", { id: "plan-h" }), h("div", { class: "skel", role: "status", "aria-label": t("thinking") }));
+    const partsTxt = (pl) => pl.parts.map((p) => cropName(p.crop) + (pl.parts.length > 1 ? " " + Math.round(p.share * 100) + "%" : "")).join(" + ");
+    const moneyTxt = (m, missing) => (m ? inr(m.p10) + " " + t("to") + " " + inr(m.p90) : missing && missing.length ? t("no_price_for") + " " + missing.map(cropName).join(", ") : t("no_profit_data"));
+    const foodTxt = (n) => ["protein", "iron", "zinc"].map((k) => t("nut_" + k) + " " + (n[k] == null ? "–" : n[k])).join(" · ");
+    const mkt = (s) => t(s >= 0.9 ? "mkt_sure" : s >= 0.5 ? "mkt_some" : "mkt_few");
+    plansP.then((P) => {
+      const cols = [];
+      if (P.single) cols.push({ key: "single", head: t("strat_single"), pl: P.single });
+      P.multi.options.slice(0, 2).forEach((m) => cols.push({ key: "multi", head: t("strat_multi"), pl: m }));
+      const chosen = P.strategy;
+      const kids = [];
+      if (chosen === "multi" && !P.multi.available) kids.push(Lt("p", "multi_none", { class: "disc" }));
+      if (chosen === "multi" && P.multi.available && P.single && P.multi.options.every((m) => m.vs_single != null && m.vs_single < 0)) kids.push(Lt("p", "multi_less", { class: "note" }));
+      const row = (label, fn) => h("tr", null, h("th", { scope: "row", text: label }), cols.map((c) => h("td", { class: c.key === chosen ? "pick" : null }, fn(c.pl))));
+      kids.push(h("div", { class: "ptable-wrap" }, h("table", { class: "ptable" },
+        h("thead", null, h("tr", null, h("td"), cols.map((c) => h("th", { scope: "col", class: c.key === chosen ? "pick" : null }, h("div", { text: c.head }), h("b", { text: partsTxt(c.pl) }))))),
+        h("tbody", null,
+          row(t("likely_profit"), (pl) => h("div", null, h("div", { class: "num", text: moneyTxt(pl.money, pl.missing_money) }), pl.money ? h("span", { class: "lbl " + pl.money.label, text: t(pl.money.label) }) : null)),
+          row(t("harvest"), (pl) => h("span", { class: "num", text: pl.parts.map((p) => (p.harvest_kg_acre / 100).toFixed(1)).join(" + ") + " " + t("q_acre") })),
+          row(t("nut_title"), (pl) => h("span", { class: "num", text: foodTxt(pl.nutrition) })),
+          row(t("oil_title"), (pl) => (pl.oil.length ? Lt("span", "oil_see") : h("span", { text: "–" }))),
+          row(t("soil_health"), () => Lt("span", "not_measured", { class: "note" })),
+          row(t("fw_need"), (pl) => h("span", { class: "num", text: pl.freshwater_mm + " mm" })),
+          row(t("market"), (pl) => h("span", { text: mkt(pl.market) }))))));
+      kids.push(Lt("p", "nut_note", { class: "note" }));
+      for (const m of P.multi.options.slice(0, 2)) {
+        const fl = h("p", { class: "dn", text: m.finding });
+        translateList([m.layout, m.finding]).then((tr) => { lay.textContent = tr[0]; fl.textContent = tr[1]; });
+        const lay = h("b", { text: m.layout });
+        kids.push(h("div", { class: "mixinfo" }, lay, fl,
+          m.ler ? h("p", { class: "dn" }, Lt("span", "ler_is"), h("b", { class: "num", text: " " + m.ler })) : null,
+          m.trial_land === "normal" ? Lt("p", "trial_normal", { class: "note" }) : null,
+          h("a", { href: m.source.url, target: "_blank", rel: "noopener", class: "src", text: m.source.title + " (" + m.source.year + ")" })));
+      }
+      if (P.rotation) {
+        const R = P.rotation;
+        const step = (s) => { const x = R.seasons[s]; return h("li", null, h("b", { text: t(s) }), x ? h("span", { text: partsTxt(x) + " · " + moneyTxt(x.money, x.missing_money) }) : Lt("span", "no_profit_data")); };
+        const rn = h("p", { class: "note", text: R.note }); translateList([R.note]).then((tr) => (rn.textContent = tr[0]));
+        kids.push(h("div", { class: "rotbox" }, Lt("h3", "rot_title"), h("ol", { class: "rot-steps" }, R.order.map(step)),
+          R.year_money ? h("p", null, Lt("span", "rot_year"), h("b", { class: "num", text: " " + inr(R.year_money.p10) + " " + t("to") + " " + inr(R.year_money.p90) + " " }), h("span", { class: "lbl " + R.year_money.label, text: t(R.year_money.label) })) : null,
+          h("p", { class: "dn" }, Lt("span", "fw_need"), h("span", { class: "num", text: ": " + R.freshwater_mm + " mm" })), rn));
+      }
+      const oils = [];
+      const seen = new Set();
+      [P.single].concat(P.multi.options).filter(Boolean).forEach((pl) => pl.oil.forEach((o) => { if (!seen.has(o.crop)) { seen.add(o.crop); oils.push(o); } }));
+      if (P.rotation) Object.values(P.rotation.seasons).filter(Boolean).forEach((pl) => pl.oil.forEach((o) => { if (!seen.has(o.crop)) { seen.add(o.crop); oils.push(o); } }));
+      for (const o of oils) {
+        const ul = h("ul", { class: "oil-facts" }, o.facts.map((x) => h("li", null, h("span", { text: x.text }), " ", h("a", { href: x.url, target: "_blank", rel: "noopener", class: "src", text: "[source]" }))));
+        const gap = h("p", { class: "note", text: o.gap });
+        translateList(o.facts.map((x) => x.text).concat([o.gap])).then((tr) => { ul.querySelectorAll("li > span").forEach((s, i) => (s.textContent = tr[i])); gap.textContent = tr[tr.length - 1]; });
+        kids.push(h("div", { class: "oilbox" }, h("h3", null, Lt("span", "oil_title"), h("span", { text: ": " + cropName(o.crop) })), ul, gap));
+      }
+      card.replaceChildren($("h2", card), ...kids.filter(Boolean));
+    }).catch(() => card.replaceChildren($("h2", card), h("p", { class: "note", text: t("error_generic") })));
+    return card;
+  }
+
+  // Cropping strategy (what grows inside one season) and the optional rotation (the order across seasons).
+  function strategyPicker(f, idp) {
+    if (!f.strategy) f.strategy = "single";
+    const box = h("div", { class: "crops strat-opts", role: "group", "aria-labelledby": idp + "-strat" });
+    const btns = ["single", "multi"].map((id) => h("button", { type: "button", class: "cropb", "data-id": id, "aria-pressed": String(f.strategy === id), onclick: () => {
+      f.strategy = id; f.plans = null; btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+    } }, Lt("span", "strat_" + id)));
+    box.append(...btns);
+    const rot = h("input", { type: "checkbox", id: idp + "-rot" }); rot.checked = !!f.rotation;
+    rot.addEventListener("change", () => { f.rotation = rot.checked; f.plans = null; });
+    return h("div", { class: "span2 stack strat-pick", style: "gap:8px" }, Lt("label", "strat_q", { id: idp + "-strat" }), box,
+      h("label", { class: "check", for: idp + "-rot" }, rot, Lt("span", "rot_q")));
   }
 
   const useCard = (f) => f.salt === "card" && f.soil_ec != null;
@@ -1202,7 +1275,10 @@
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
-    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}), ...(f.brackish ? { brackish: true } : {}), ...(f.brackish && f.water_ec != null ? { water_ec: f.water_ec } : {}) } });
+    const body = { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}), ...(f.brackish ? { brackish: true } : {}), ...(f.brackish && f.water_ec != null ? { water_ec: f.water_ec } : {}) };
+    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body });
+    const pBody = { ...body, strategy: f.strategy || "single", rotation: !!f.rotation }, pKey = JSON.stringify(pBody);
+    const plansP = f.plans && f.plansKey === pKey ? Promise.resolve(f.plans) : api("/api/advice/plans", { method: "POST", body: pBody }).then((p) => { f.plans = p; f.plansKey = pKey; return p; });
     const res = f.advice; holder.remove();
     const base = v.children.length;
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
@@ -1388,8 +1464,9 @@
     v.append(h("div", { class: "rowacts" },
       h("a", { class: "btn btn-p", href: "#ask" }, t("ask_about")),
       h("button", { class: "btn btn-o", type: "button", onclick: () => { Object.assign(f, { step: 1, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, asked: null, chat: null, langSet: false, advice: null }); route(); } }, t("start_again"))));
+    v.append(plansCard(plansP, f));
     // v28 layout: the answer first (best crop), then the salt reading and the live salt test, then the supporting cards.
-    const RANK = [[".disc", 0], [".best", 1], [".saltcard", 2], ["[aria-labelledby='vs-h']", 3], [".mlcard", 4], [".fwcard", 5], [".pondcard", 6]];
+    const RANK = [[".disc", 0], [".best", 1], [".plancard", 1.5], [".saltcard", 2], ["[aria-labelledby='vs-h']", 3], [".mlcard", 4], [".fwcard", 5], [".pondcard", 6]];
     const rankOf = (el) => { for (const [sel, r] of RANK) if (el.matches(sel)) return r; return 7; };
     const parts = Array.from(v.children).slice(base).map((el, i) => ({ el, i, r: rankOf(el) })).sort((a, b) => a.r - b.r || a.i - b.i);
     parts.forEach(({ el }, i) => { el.style.marginTop = i === 0 ? "0" : "14px"; if (el.matches(".disc")) el.style.marginBottom = "0"; v.append(el); });

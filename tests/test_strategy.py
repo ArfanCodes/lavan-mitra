@@ -1,0 +1,56 @@
+"""Cropping strategy: one crop vs field-tested mixes, rotation, oil facts, and no invented mixes."""
+from app.engine import LandInput, load_data
+from app.strategy import cropping_data, plans
+
+
+def test_every_mix_and_oil_fact_has_a_listed_source():
+    src = load_data()["sources"]
+    cfg = cropping_data()
+    for m in cfg["mixes"]:
+        assert m["source"] in src
+        assert all(cid in load_data()["crops"] for cid, _ in m["parts"])
+    for o in cfg["oil"].values():
+        assert all(f["source"] in src for f in o["facts"])
+
+
+def test_no_tested_mix_says_so():
+    r = plans(LandInput(district_id="nellore", season="kharif", salt_signs="no"), "multi")
+    assert r["multi"]["available"] is False and r["multi"]["options"] == []
+    assert "No field-tested" in r["multi"]["none_reason"]
+    assert r["single"] is not None
+
+
+def test_rabi_mix_is_share_weighted_and_reports_trial():
+    r = plans(LandInput(district_id="kachchh", season="rabi", salt_signs="no"), "multi")
+    bm = next(m for m in r["multi"]["options"] if m["id"] == "barley_mustard")
+    assert [round(p["share"], 2) for p in bm["parts"]] == [0.67, 0.33]
+    assert bm["ler"] == 1.36 and bm["trial_land"] == "normal"
+    assert bm["oil"] and bm["oil"][0]["crop"] == "mustard"
+    assert bm["soil_health"] is None            # not measured, never guessed
+
+
+def test_salicornia_split_only_on_strong_salt_or_brackish_and_no_made_up_money():
+    low = plans(LandInput(district_id="krishna", season="kharif", salt_signs="no"), "multi")
+    assert not any(m["id"] == "csrrice_salicornia" for m in low["multi"]["options"])
+    br = plans(LandInput(district_id="krishna", season="kharif", salt_signs="yes", brackish=True), "multi")
+    m = next(m for m in br["multi"]["options"] if m["id"] == "csrrice_salicornia")
+    assert m["money"] is None and m["missing_money"] == ["salicornia"]
+
+
+def test_rotation_covers_both_seasons_and_skips_risky_mix():
+    r = plans(LandInput(district_id="s24pgs", season="rabi", salt_signs="yes"), "multi", rotation=True)
+    rot = r["rotation"]
+    assert set(rot["seasons"]) == {"kharif", "rabi"}
+    rabi = rot["seasons"]["rabi"]
+    risky = all(m["money"]["label"] == "RISKY" for m in r["multi"]["options"] if m["money"])
+    if risky:
+        assert rabi["kind"] == "single"
+
+
+def test_plans_endpoint():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    res = TestClient(app).post("/api/advice/plans", json={"district_id": "kachchh", "season": "rabi", "salt_signs": "no", "strategy": "multi", "rotation": True})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["strategy"] == "multi" and "rotation" in body

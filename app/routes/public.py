@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app import db, security
 from app.analysis import explain
 from app.engine import EngineError, LandInput, evaluate, load_data, public as public_result
-from app.schemas import FeedbackRequest, LandRequest, LookupRequest, QuestionRequest
+from app.schemas import FeedbackRequest, LandRequest, LookupRequest, QuestionRequest, StrategyRequest
+from app.strategy import plans
 
 router = APIRouter(prefix="/api")
 REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -52,6 +53,16 @@ def advice(req: LandRequest):
     for c in out["crops"]:
         c["explain"] = explain(c, out["salinity"])
     return out
+
+
+@router.post("/advice/plans", dependencies=[Depends(security.rate_limit("plans", 30, 60)), Depends(security.same_origin)])
+def advice_plans(req: StrategyRequest):
+    try:
+        return plans(LandInput(district_id=req.district_id, current_crop=req.current_crop, season=req.season,
+                               soil_ec=req.soil_ec, soil_test_type=req.soil_test_type, salt_signs=req.salt_signs, brackish=req.brackish,
+                               water_source=req.water_source, water_ec=req.water_ec), req.strategy, req.rotation)
+    except EngineError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @router.get("/advisories")

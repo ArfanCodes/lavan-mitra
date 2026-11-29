@@ -183,5 +183,30 @@
   "title": "A mini review on iodinophyte seaweed resources of India: iodine 2.54 to 740 mg per 100 g dry weight across Indian seaweeds; 26 taxa above 100 mg",
   "url": "https://katalog.lib.cas.cz/KNAV/EdsRecord/edo,ejs66376919",
   "year": 2022
+ },
+ "intercrop_barley_mustard": {
+  "title": "Indian Journal of Agronomy 62: Land, biological and economic evaluation of intercropping systems involving barley, Indian mustard and chickpea under different spatial arrangements (Hisar): barley + mustard 6:3 rows, LER 1.36",
+  "url": "https://agris.fao.org/search/en/records/65df3b2c0f3e94b9e5d648fc",
+  "year": 2017
+ },
+ "intercrop_wheat_mustard": {
+  "title": "Indian Journal of Agricultural Sciences 88: Productivity, compatibility and economics of wheat and Indian mustard intercropping (BHU Varanasi): 10:2 rows most remunerative of 8:1, 6:2, 8:2, 10:2",
+  "url": "https://epubs.icar.org.in/index.php/IJAgS/article/view/79098",
+  "year": 2018
+ },
+ "mustard_oil_quality": {
+  "title": "Indian Journal of Agricultural Sciences: Assessment of oil and seed meal quality parameters of rapeseed-mustard group of crops (43 varieties)",
+  "url": "https://epubs.icar.org.in/index.php/IJAgS/article/view/3993",
+  "year": 2011
+ },
+ "mustard_oil_environment": {
+  "title": "Indian Journal of Agricultural Sciences: Environmental effects on oil, fatty acid profile, protein and glucosinolate content in Indian mustard (25 varieties, 2003-06)",
+  "url": "https://epubs.icar.org.in/index.php/IJAgS/article/view/7383",
+  "year": 2011
+ },
+ "mustard_canola_quality": {
+  "title": "Indian Farming 68: Oil-quality enhancement of rapeseed mustard, significance, achievements and future challenges",
+  "url": "https://epubs.icar.org.in/index.php/IndFarm/article/view/81973",
+  "year": 2018
  }
 }

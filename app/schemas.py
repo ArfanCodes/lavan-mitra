@@ -45,6 +45,11 @@ class LandRequest(BaseModel):
     water_ec: Optional[float] = Field(None, ge=0, le=60)
 
 
+class StrategyRequest(LandRequest):
+    strategy: Literal["single", "multi"] = "single"
+    rotation: bool = False
+
+
 class DeskRequest(LandRequest):
     weights: Weights = Weights()
     salt_change: float = Field(0, ge=-10, le=20)

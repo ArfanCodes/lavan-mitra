@@ -1,0 +1,56 @@
+{
+  "_notes": {
+    "rule": "Only crop pairs with a published field trial are listed. Nothing is added here without a source in data/sources.json.",
+    "shares": "Row ratios are turned into land shares by row count (for example 6:3 rows = 67% barley, 33% mustard). Money, harvest, water and nutrition for a mix are the share-weighted sums of each crop's own engine result at this salt.",
+    "ler": "The land equivalent ratio (LER) is the trial's measured result: LER 1.36 means the mix gave as much as 1.36 acres of the two crops grown alone. We show it but do not add it to the money, because the trials were not on salt-affected land."
+  },
+  "mixes": [
+    {
+      "id": "barley_mustard",
+      "kind": "intercrop",
+      "season": "rabi",
+      "parts": [["barley", 6], ["mustard", 3]],
+      "layout": "6 rows barley : 3 rows mustard",
+      "ler": 1.36,
+      "finding": "Most economical and efficient of the barley and mustard row ratios tested (Hisar, rabi 2011-12 and 2012-13). Mustard competed harder than barley.",
+      "trial_land": "normal",
+      "source": "intercrop_barley_mustard"
+    },
+    {
+      "id": "wheat_mustard",
+      "kind": "intercrop",
+      "season": "rabi",
+      "parts": [["wheat", 10], ["mustard", 2]],
+      "layout": "10 rows wheat : 2 rows mustard",
+      "ler": null,
+      "finding": "Higher yield advantage, net return and benefit:cost ratio than 8:1, 8:2 and 6:2 row ratios (BHU Varanasi, irrigated, rabi 2010-11 and 2011-12). The paper reports the ranking, the LER value is not in the abstract.",
+      "trial_land": "normal",
+      "source": "intercrop_wheat_mustard"
+    },
+    {
+      "id": "csrrice_salicornia",
+      "kind": "sections",
+      "season": "kharif",
+      "parts": [["csr_rice", 7], ["salicornia", 3]],
+      "layout": "70% of the plot salt-tolerant rice, 30% Salicornia on the saltiest part or the bunds",
+      "ler": null,
+      "needs": "strong_salt_or_brackish",
+      "finding": "Separate sections of one plot, not rows in the same field. Salicornia can be watered with sea or brackish water, so the rice keeps the fresh water.",
+      "trial_land": "saline",
+      "source": "salicornia_seawater"
+    }
+  ],
+  "rotation_note": "Each season is scored on its own by the same engine. Whether one crop after another improves or harms this soil was not measured in our sources, so soil-health effect is shown as not measured.",
+  "oil": {
+    "mustard": {
+      "facts": [
+        {"text": "Oil content of 43 rapeseed-mustard varieties ranged from 36.5% to 43.5% of the seed.", "source": "mustard_oil_quality"},
+        {"text": "Omega-6 to omega-3 ratio was low in all 43 varieties (highest 2.4), and some varieties had linolenic acid under 10%.", "source": "mustard_oil_quality"},
+        {"text": "Erucic acid is set mainly by the variety and changed little from season to season; oil stability changed more with the weather.", "source": "mustard_oil_environment"},
+        {"text": "Heat after flowering lowered the oil content of the seed.", "source": "mustard_oil_environment"},
+        {"text": "Canola-quality (low erucic acid, low glucosinolate) Indian mustard varieties have been bred at IARI New Delhi and PAU Ludhiana.", "source": "mustard_canola_quality"}
+      ],
+      "gap": "We found no published fatty acid profile for the salt-tolerant CS mustard varieties. Ask the KVK which salt-tolerant variety also has low erucic acid before choosing seed for cooking oil."
+    }
+  }
+}
