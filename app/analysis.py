@@ -171,3 +171,101 @@ def nutrition_view(district_id: str, season: str = "kharif") -> list:
                      "harvest_kg_acre": c["harvest_kg_acre"], "score": c["score"], "grown_here": c["grown_here"]})
     rows.sort(key=lambda r: -r["score"])
     return rows
+
+
+def blue_green_plan(inp: LandInput) -> dict:
+    """Three-year pond + bund transition for high-salinity or brackish coastal plots. Crop figures come from the
+    engine at today's salt; the pond (seaweed + shrimp) is described from ICAR-CIBA sources and not costed."""
+    kh = evaluate(dataclasses.replace(inp, season="kharif"))
+    rb = evaluate(dataclasses.replace(inp, season="rabi", seed=inp.seed + 1))
+    ece = kh["salinity"]["ece"]
+    applies = inp.brackish or ece >= 8.0
+    by_k = {c["id"]: c for c in kh["crops"]}
+    by_r = {c["id"]: c for c in rb["crops"]}
+
+    def crop_line(c, season):
+        p = c["profit_acre"]
+        return {"id": c["id"], "name": c["name"], "season": season, "label": c["label"], "yield_kept_pct": c["yield_kept_pct"],
+                "p10": p["p10"], "p50": p["p50"], "p90": p["p90"], "loss_prob": p["loss_prob"]}
+
+    rabi_pick = max((by_r[x] for x in ("mustard", "barley") if x in by_r and by_r[x]["profit_acre"]["p50"] is not None),
+                    key=lambda c: c["profit_acre"]["p50"], default=None)
+    sali = by_k.get("salicornia")
+    csr = by_k.get("csr_rice")
+    # Year 3 risk check on the same simulated seasons: salt-tolerant rice alone vs followed by a rabi salt-tolerant crop.
+    # (Salicornia has no market price in our sources, so it cannot enter a profit-risk figure.)
+    risk = None
+    if csr and rabi_pick and kh["_profits"].get("csr_rice") is not None and rb["_profits"].get(rabi_pick["id"]) is not None:
+        a = kh["_profits"]["csr_rice"]
+        both = a + rb["_profits"][rabi_pick["id"]]
+        risk = {"second": rabi_pick["name"], "only_csr_loss": round(float(np.mean(a < 0)), 3), "both_loss": round(float(np.mean(both < 0)), 3),
+                "only_csr_p10": _r(np.percentile(a, 10)), "both_p10": _r(np.percentile(both, 10))}
+    years = [
+        {"year": 1, "title": "Stabilise and earn", "pond": True,
+         "crops": [crop_line(sali, "kharif")] if sali else [],
+         "text": "Adapt a brackish pond for seaweed + shrimp; grow Salicornia on the salty pond bunds."},
+        {"year": 2, "title": "Diversify the bunds", "pond": True,
+         "crops": ([crop_line(sali, "kharif")] if sali else []) + ([crop_line(rabi_pick, "rabi")] if rabi_pick else []),
+         "text": "Keep the pond cycle; add salt-tolerant " + (rabi_pick["name"].split(" (")[0].lower() if rabi_pick else "mustard or barley") + " on leached outer plots in rabi."},
+        {"year": 3, "title": "Full Blue-Green portfolio", "pond": True,
+         "crops": ([crop_line(csr, "kharif")] if csr else []) + ([crop_line(rabi_pick, "rabi")] if rabi_pick else []) + ([crop_line(sali, "kharif")] if sali else []),
+         "text": "Pond, Salicornia bunds and salt-tolerant rice (CSR 23 / CSR 27) on reclaimed outer fields."},
+    ]
+    return {"applies": applies, "ece": ece, "brackish": inp.brackish, "years": years, "risk": risk,
+            "pond": kh["pond_option"] or pond_option_text(), "salt_note": "Soil salt is held at today's level; reclamation speed is not modelled."}
+
+
+def pond_option_text() -> dict:
+    return {"name": "Seaweed + shrimp pond (IMTA)", "facts": [
+        "Seaweed (Gracilaria salicornia) grown in the shrimp pond takes up excess nitrogen from shrimp waste.",
+        "ICAR-CIBA trial: about 1.2 tonnes of seaweed from a 0.1 ha lined pond in two cycles, without extra feed.",
+        "Shrimp survival over 95% (co-culture trial) to over 98% (2025 field day) in about 110 days."],
+        "sources": ["icar_ciba_imta", "enaca_ciba_seaweed"]}
+
+
+STRESS = {"cyclone": {"salt_change": 2.5}, "price_crash": {"price_change_pct": -25.0}, "weak_monsoon": {"rain_change_pct": -30.0}}
+
+
+def stress_test(inp: LandInput, preset: str) -> dict:
+    """Before and after one shock, on the same simulated seasons: label flips and typical profit change per crop."""
+    if preset not in STRESS:
+        raise EngineError("Unknown stress test")
+    calm = {"salt_change": 0.0, "rain_change_pct": 0.0, "price_change_pct": 0.0, "cost_change_pct": 0.0}
+    base = evaluate(dataclasses.replace(inp, **calm))
+    hit = evaluate(dataclasses.replace(inp, **{**calm, **STRESS[preset]}))
+    after = {c["id"]: c for c in hit["crops"]}
+    rows = []
+    for c in base["crops"]:
+        if not c["in_season"]:
+            continue
+        a = after[c["id"]]
+        rows.append({"id": c["id"], "name": c["name"], "before": c["label"], "after": a["label"],
+                     "p50_before": c["profit_acre"]["p50"], "p50_after": a["profit_acre"]["p50"],
+                     "kept_before": c["yield_kept_pct"], "kept_after": a["yield_kept_pct"],
+                     "flipped": c["label"] != a["label"]})
+    order = {"SAFE": 0, "OKAY": 1, "RISKY": 2, "NO_DATA": 3}
+    rows.sort(key=lambda r: (not r["flipped"], order[r["after"]]))
+    return {"preset": preset, "shock": STRESS[preset], "ece_before": base["salinity"]["ece"], "ece_after": hit["salinity"]["ece"],
+            "rows": rows, "cyclone": base["cyclone"]}
+
+
+def nutrition_compare(district_id: str, season: str = "kharif") -> dict:
+    """Yearly nutrient needs met per acre: regular rice alone vs the Blue-Green split (70% salt-tolerant rice +
+    30% Salicornia). Uses ICMR-NIN figures already in the engine; missing values stay missing."""
+    res = evaluate(LandInput(district_id=district_id, season=season, weights=dict(PRESET_WEIGHTS["nutrition"])))
+    by = {c["id"]: c for c in res["crops"]}
+    rice, csr, sal = by["rice"]["nutrition"], by["csr_rice"]["nutrition"], by["salicornia"]["nutrition"]
+
+    def mix(k):
+        if csr[k] is None:
+            return None
+        part = sal[k]
+        return round(0.7 * csr[k] + 0.3 * part, 1) if part is not None else None
+
+    return {"salt": res["salinity"]["ece"], "rows": [
+        {"nutrient": "protein", "rice": rice["protein"], "blue_green": mix("protein")},
+        {"nutrient": "iron", "rice": rice["iron"], "blue_green": mix("iron")},
+        {"nutrient": "zinc", "rice": rice["zinc"], "blue_green": mix("zinc")}],
+        "note": "People whose yearly need is met by one acre's harvest at this salt. Salicornia iron and zinc are not in our sources, so the mix shows no value for them.",
+        "bonus": "Seaweed from a brackish pond is a strong iodine source: Indian seaweeds hold about 2.5 to 740 mg iodine per 100 g dry weight (26 kinds above 100 mg).",
+        "sources": ["ifct2017", "nin_rda2020", "salicornia_nutr", "seaweed_iodine"]}

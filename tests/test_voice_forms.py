@@ -27,3 +27,9 @@ def test_form_endpoint_rejects_unknown_forms():
     c = TestClient(app)
     assert c.post("/api/voice/form", json={"form": "login", "transcript": "hello"}).status_code == 422
     assert c.post("/api/voice/form", json={"form": "ask", "transcript": "hello", "asked": "password"}).status_code == 422
+
+
+def test_brackish_and_water_ec_are_checked():
+    out = voice._clean({"brackish": True, "water_ec": "6.5"})
+    assert out == {"brackish": True, "water_ec": 6.5}
+    assert voice._clean({"brackish": "yes", "water_ec": 500}) == {}

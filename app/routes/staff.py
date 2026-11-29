@@ -8,11 +8,12 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app import db, security
-from app.analysis import crop_mix, explain, multi_year, nutrition_view, planner_summary, seed_demand, sensitivity
+from app.analysis import (blue_green_plan, crop_mix, explain, multi_year, nutrition_compare, nutrition_view, planner_summary,
+                          seed_demand, sensitivity, stress_test)
 from app.engine import EngineError, LandInput, evaluate, load_data, public as public_result
 from app import regions as reg
 from app.schemas import (ActiveRequest, AdvisoryRequest, DeskRequest, MixRequest, NewUser, PlanRequest, ReplyRequest,
-                         SensitivityRequest, VerifyFeedback, VisitRequest)
+                         SensitivityRequest, StressRequest, VerifyFeedback, VisitRequest)
 
 router = APIRouter(prefix="/api")
 STAFF = ("officer", "planner", "nutrition", "admin")
@@ -21,7 +22,7 @@ STAFF = ("officer", "planner", "nutrition", "admin")
 def _land(req: DeskRequest) -> LandInput:
     return LandInput(district_id=req.district_id, current_crop=req.current_crop, season=req.season, soil_ec=req.soil_ec,
                      soil_test_type=req.soil_test_type, water_source=req.water_source, water_ec=req.water_ec,
-                     weights=req.weights.model_dump(), salt_change=req.salt_change, rain_change_pct=req.rain_change_pct,
+                     brackish=req.brackish, weights=req.weights.model_dump(), salt_change=req.salt_change, rain_change_pct=req.rain_change_pct,
                      price_change_pct=req.price_change_pct, cost_change_pct=req.cost_change_pct)
 
 
@@ -49,6 +50,23 @@ def desk_sensitivity(req: SensitivityRequest, user: dict = Depends(security.requ
 @router.post("/desk/mix")
 def desk_mix(req: MixRequest, user: dict = Depends(security.require_roles(*STAFF))):
     return _engine(crop_mix, _land(req), req.crop_a, req.crop_b, req.share_a)
+
+
+@router.post("/desk/bluegreen")
+def desk_bluegreen(req: DeskRequest, user: dict = Depends(security.require_roles(*STAFF))):
+    return _engine(blue_green_plan, _land(req))
+
+
+@router.post("/desk/stress")
+def desk_stress(req: StressRequest, user: dict = Depends(security.require_roles(*STAFF))):
+    return _engine(stress_test, _land(req), req.preset)
+
+
+@router.get("/nutrition/compare")
+def nutrition_cmp(district_id: str, season: str = "kharif", user: dict = Depends(security.require_roles("nutrition", "planner", "admin", "officer"))):
+    if district_id not in load_data()["districts"]:
+        raise HTTPException(status_code=400, detail="Unknown district")
+    return _engine(nutrition_compare, district_id, _season(season))
 
 
 @router.post("/desk/plan")

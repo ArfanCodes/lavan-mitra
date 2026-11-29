@@ -44,7 +44,7 @@ def _season_now() -> str:
 def advice(req: LandRequest):
     try:
         res = evaluate(LandInput(district_id=req.district_id, current_crop=req.current_crop, season=req.season,
-                                 soil_ec=req.soil_ec, soil_test_type=req.soil_test_type, salt_signs=req.salt_signs,
+                                 soil_ec=req.soil_ec, soil_test_type=req.soil_test_type, salt_signs=req.salt_signs, brackish=req.brackish,
                                  water_source=req.water_source, water_ec=req.water_ec))
     except EngineError as e:
         raise HTTPException(status_code=400, detail=str(e))

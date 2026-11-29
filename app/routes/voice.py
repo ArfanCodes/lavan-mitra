@@ -153,13 +153,18 @@ Keys and allowed values:
   "no" if the farmer says there is no salt or the land is fine; "unsure" if the farmer does not know, or says they have no soil test or no soil details;
   "card" if the farmer says they have a Soil Health Card or soil test; or null if not mentioned.
 "soil_ec": the EC number from a Soil Health Card or soil test if the farmer says one, else null.
+  Leave "salt" null when the farmer says nothing about salt, salty water, white soil or soil tests.
 "phone": the farmer's 10 digit mobile number as digits only if they say one (numbers may be spoken as words in any language), else null.
 "yes_no": "yes" if the farmer agrees or says yes, okay, sure, haan, avunu, aamam; "no" if they refuse or say no; else null.
+"brackish": true if the farmer says they have brackish water, salty borewell or well water, a tidal creek, backwater or sea water
+  near the field; else null.
+"water_ec": the EC number of their irrigation water if they say one, else null.
 Only use what the farmer actually said. Do not guess. {asked}"""
 
 
 ASKED_HINTS = {"district": "which village or district their land is in", "crop": "which crop they grow now", "season": "the season",
-               "salt": "whether they see salt on their land or have a Soil Health Card", "soil": "the EC value on their Soil Health Card",
+               "salt": "whether they see salt on their land or have a Soil Health Card (if they say they do not know, salt is \"unsure\")",
+               "soil": "the EC value on their Soil Health Card",
                "village": "the name of their village (put it in place_heard)", "phone": "their mobile number",
                "consent": "whether they agree that the officer can see their number and call them (yes_no)",
                "offer_soil": "whether they want an officer to visit and test their soil (yes_no)",
@@ -206,7 +211,7 @@ def _clean(raw: dict) -> dict:
         ec = None
     if ec is not None and 0 <= ec <= 40:
         out["soil_ec"] = round(ec, 2)
-        out.setdefault("salt", "card")
+        out["salt"] = "card"   # a card value means the farmer has a soil test
     if isinstance(raw.get("place_heard"), str) and raw["place_heard"].strip():
         out["place_heard"] = raw["place_heard"].strip()[:60]
     if raw.get("intent") in ("advice", "soil_test", "ask_officer", "status", "notices", "report"):
@@ -218,6 +223,14 @@ def _clean(raw: dict) -> dict:
         out["phone"] = digits
     if raw.get("yes_no") in ("yes", "no"):
         out["yes_no"] = raw["yes_no"]
+    if raw.get("brackish") is True:
+        out["brackish"] = True
+    try:
+        wec = float(raw.get("water_ec")) if raw.get("water_ec") not in (None, "") else None
+    except (TypeError, ValueError):
+        wec = None
+    if wec is not None and 0 < wec <= 60:
+        out["water_ec"] = round(wec, 2)
     return out
 
 

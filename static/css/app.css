@@ -715,3 +715,22 @@ body.signed-in .hdr-tools{margin-left:0}
 @media (prefers-reduced-motion:reduce){.orb2,.orb-core::before,.orb-core::after,.orb2.live::after{animation:none!important}.orb2{transition:none}}
 .vbox .chat:has(> .msg:only-child){display:none}
 .vbox .orb-stage{padding-top:34px;padding-bottom:6px}
+
+/* v26: Blue-Green ladder, freshwater, pond, stress test */
+.ladder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 6px}
+.lz{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:2px;background:#fff;transition:background .2s,border-color .2s}
+.lz b{font-size:14px;color:var(--navy)}
+.lz span{font-size:12px;color:var(--muted)}
+.lz-green.on{background:#E6F4EA;border-color:#2E9E57}
+.lz-salt_smart.on{background:#FFF4DC;border-color:#D99A2B}
+.lz-blue_green.on{background:#E3F0FB;border-color:#1E5B8C}
+.zone-line{margin:4px 0 2px;font-size:15px;font-weight:600;color:var(--navy);min-height:1.3em}
+.fwcard h2,.pondcard h2{margin:0 0 8px}
+.fw-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0 10px}
+.fw-big{display:flex;flex-direction:column;background:#EEF5FC;border:1px solid #CFE0F1;border-radius:12px;padding:12px}
+.fw-big .num{font-size:30px;font-weight:700;color:#1E5B8C;line-height:1.1}
+.fw-big small{color:#33404A;font-size:13px}
+.pond-facts{margin:6px 0;padding-left:18px;display:grid;gap:6px;font-size:15px}
+.bg-steps{margin:0;padding-left:20px;display:grid;gap:12px}
+.bg-steps ul{margin:4px 0 0;padding-left:18px;font-size:14px;display:grid;gap:3px}
+.bg-steps p{margin:2px 0}

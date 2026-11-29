@@ -31,6 +31,28 @@ ECE_PER_EC12 = 2.2
 # When the farmer sees no salt signs (no white crust, no patchy crop, no salty water) we take the land as not salty:
 # about 1 dS/m, inside the FAO/USDA "not salty" class (under 2). Stated assumption, shown with low confidence.
 NO_SIGNS_ECE, NO_SIGNS_SD = 1.0, 0.5
+# Blue-Green: salinity zones on the FAO/USDA ECe classes (under 4 = not or slightly salty, 4-8 moderately, 8 and above strongly).
+ZONES = ((4.0, "green"), (8.0, "salt_smart"), (float("inf"), "blue_green"))
+MM_TO_LAKH_L_PER_ACRE = 4046.86 / 1000 * 1000 / 1e5   # 1 mm over 1 acre = 4,047 litres
+SEAWATER_OK = {"salicornia"}   # can be irrigated with sea or brackish water (salicornia_seawater)
+BLUE_GREEN_SPLIT = (("csr_rice", 0.7), ("salicornia", 0.3))
+
+
+def zone_of(ece: float) -> str:
+    return next(z for top, z in ZONES if ece < top)
+
+
+def water_need_mm(crop: dict) -> float:
+    """Seasonal crop water need (FAO Irrigation Water Management Training Manual 3), plus about 300 mm to saturate
+    and flood puddled paddy (same rule as the yield model). This is crop demand, not a measured irrigation volume."""
+    need = float(np.mean(crop["water_mm"]))
+    if crop["id"] in ("rice", "csr_rice"):
+        need += 300.0
+    return need
+
+
+def freshwater_mm(crop: dict) -> float:
+    return 0.0 if crop["id"] in SEAWATER_OK else water_need_mm(crop)
 
 LABELS = ("SAFE", "OKAY", "RISKY", "NO_DATA")
 PRESET_WEIGHTS = {
@@ -90,6 +112,7 @@ class LandInput:
     soil_ec: Optional[float] = None         # officer soil test value
     soil_test_type: str = "ece"             # "ece" (saturated paste) or "ec12" (Soil Health Card 1:2)
     salt_signs: Optional[str] = None        # farmer's answer: "yes", "no", "unsure"; None = not asked (officer desk)
+    brackish: bool = False                  # brackish or tidal creek water is available on the farm
     water_source: Optional[str] = None      # canal, borewell, rainfed; None = district default
     water_ec: Optional[float] = None        # irrigation water EC in dS/m
     weights: dict = field(default_factory=lambda: dict(PRESET_WEIGHTS["farmer"]))
@@ -135,6 +158,8 @@ def _salinity(inp: LandInput, district: dict) -> dict:
         source, conf = sal["source_label"], sal["confidence"]
         basis = inp.salt_signs if inp.salt_signs in ("yes", "unsure") else "district"
     water = inp.water_source or district["water"]["default_source"]
+    if inp.brackish and water not in ("canal", "borewell"):
+        water = "borewell"   # brackish water is used to irrigate, so the FAO 29 water-to-soil rule applies
     if inp.water_ec is not None and water in ("borewell", "canal"):
         from_water = ECE_PER_ECW * float(inp.water_ec)
         if from_water > ece:
@@ -230,6 +255,8 @@ def evaluate(inp: LandInput) -> dict:
         if cid in district.get("buyer_adj", {}):
             buyer["strength"] = district["buyer_adj"][cid]
         seed_info = dict(crop["seed"])
+        if inp.brackish and cid in SEAWATER_OK:
+            wfac, water_mode = np.ones_like(rain_draw), "brackish"   # watered with the farm's brackish water
         if cid in district.get("seed_gaps", []):
             seed_info["available"] = False
             seed_info["label"] = seed_info["label"] + " (hard to find locally)"
@@ -276,6 +303,10 @@ def evaluate(inp: LandInput) -> dict:
         "what_if": {"salt_change": inp.salt_change, "rain_change_pct": inp.rain_change_pct,
                     "price_change_pct": inp.price_change_pct, "cost_change_pct": inp.cost_change_pct},
         "yield_model": model_summary(),
+        "zone": zone_of(sal["ece"]),
+        "freshwater": blue_green_water(data),
+        "pond_option": pond_option(district, sal, inp),
+        "cyclone": district.get("cyclone"),
         "_profits": {cid: r["profit"] for cid, r in results.items()},
     }
 
@@ -308,6 +339,11 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
         cautions.append("Prices for this crop have crashed before.")
     if crop["salt"]["confidence"] == "low":
         cautions.append("Its salt tolerance figure is an estimate, not a measured value.")
+    if inp.brackish:
+        if crop["id"] in SEAWATER_OK:
+            reasons.append("Can be watered with the brackish water you have (CSMCRI; Journal of Coastal Development).")
+        elif inp.water_ec is None:
+            cautions.append("If watered with brackish water, soil salt will rise: under normal leaching soil ECe settles near 1.5 times the water EC (FAO 29). Give the water EC for an exact figure.")
 
     if p is None:
         summary = {"p10": None, "p50": None, "p90": None, "loss_prob": None, "better_than_now": None, "worst_case": None}
@@ -330,7 +366,8 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
     return {
         "id": cid, "name": crop["name"], "group": crop["group"], "label": label,
         "is_current": cid == current["crop"]["id"], "in_season": r["in_season"], "grown_here": r["grown_here"],
-        "salt_limit": t, "salt_half": round(t + 50.0 / crop["salt"]["slope"], 1), "yield_kept_pct": rel_pct, "water_ok_pct": round(r["mean_wfac"] * 100), "water_mode": r["water_mode"],
+        "salt_limit": t, "salt_half": round(t + 50.0 / crop["salt"]["slope"], 1),
+        "water_need_mm": round(water_need_mm(crop)), "freshwater_mm": round(freshwater_mm(crop)), "yield_kept_pct": rel_pct, "water_ok_pct": round(r["mean_wfac"] * 100), "water_mode": r["water_mode"],
         "profit_acre": summary, "buyer": r["buyer"], "seed": r["seed"],
         "nutrition": {k: (round(v, 1) if v is not None else None) for k, v in r["people"].items()},
         "harvest_kg_acre": round(r["harvest_kg_acre"]),
@@ -345,6 +382,35 @@ def _summarise(cid, r, current, sal, district, data, inp) -> dict:
         },
         "notes": [x for x in [crop["salt"].get("note"), crop.get("water_note"), crop["price"].get("note"), crop.get("nutrition", {}).get("note"), crop.get("yield_note")] if x],
     }
+
+
+def blue_green_water(data: dict) -> dict:
+    """Freshwater a farm saves per acre per season against regular rice, for each crop and for the Blue-Green split
+    (70% salt-tolerant rice + 30% Salicornia on sea or brackish water). FAO Training Manual 3 crop water needs."""
+    crops = data["crops"]
+    base = water_need_mm(crops["rice"])
+    per = {}
+    for cid, c in crops.items():
+        fw = freshwater_mm(c)
+        per[cid] = {"freshwater_mm": round(fw), "saved_mm": round(base - fw), "saved_pct": round(100 * (base - fw) / base)}
+    mix = sum(share * freshwater_mm(crops[cid]) for cid, share in BLUE_GREEN_SPLIT)
+    return {"baseline_crop": "rice", "baseline_mm": round(base), "per_crop": per,
+            "split": {"parts": [{"crop": cid, "share": share} for cid, share in BLUE_GREEN_SPLIT], "freshwater_mm": round(mix),
+                      "saved_mm": round(base - mix), "saved_pct": round(100 * (base - mix) / base),
+                      "saved_lakh_l_acre": round((base - mix) * MM_TO_LAKH_L_PER_ACRE, 1)},
+            "source": "fao_water", "note": "Seasonal crop water need, not a measured irrigation volume; rain covers part of it."}
+
+
+def pond_option(district: dict, sal: dict, inp: LandInput) -> Optional[dict]:
+    """Brackish seaweed + shrimp pond (IMTA) facts from ICAR-CIBA, shown when brackish water is available or soil
+    salt is strong (8 dS/m or more). Not ranked and no profit: pond economics are not in this portal's data."""
+    if not (inp.brackish or sal["ece"] >= 8.0):
+        return None
+    return {"name": "Seaweed + shrimp pond (IMTA)", "why": "brackish water available" if inp.brackish else "soil salt 8 dS/m or more",
+            "facts": ["Seaweed (Gracilaria salicornia) grown in the shrimp pond takes up excess nitrogen from shrimp waste.",
+                      "ICAR-CIBA trial: about 1.2 tonnes of seaweed from a 0.1 ha lined pond in two cycles, without extra feed.",
+                      "Shrimp survival over 95% (co-culture trial) to over 98% (2025 field day) in about 110 days."],
+            "sources": ["icar_ciba_imta", "enaca_ciba_seaweed"]}
 
 
 def _label(loss: float, r: dict, crop: dict) -> str:

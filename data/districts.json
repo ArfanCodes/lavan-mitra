@@ -67,6 +67,11 @@
      "rain_mm": 131,
      "mean_max_temp_c": 31.3
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "Krishna",
+    "source": "imd_cyclone"
    }
   },
   {
@@ -257,6 +262,11 @@
      "rain_mm": 114,
      "mean_max_temp_c": 33.5
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "South 24 Parganas",
+    "source": "imd_cyclone"
    }
   },
   {
@@ -379,6 +389,11 @@
      ],
      "rain_mm": 127
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "East Godavari",
+    "source": "imd_cyclone"
    }
   },
   {
@@ -599,6 +614,11 @@
      ],
      "rain_mm": 328
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "Nellore",
+    "source": "imd_cyclone"
    }
   },
   {
@@ -816,6 +836,11 @@
      ],
      "rain_mm": 107
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "North 24 Parganas",
+    "source": "imd_cyclone"
    }
   },
   {
@@ -871,6 +896,11 @@
      ],
      "rain_mm": 102
     }
+   },
+   "cyclone": {
+    "category": "Very highly prone",
+    "listed_as": "Medinipur (undivided, as listed in the 1891-2010 study)",
+    "source": "imd_cyclone"
    }
   },
   {

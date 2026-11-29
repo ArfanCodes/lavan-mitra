@@ -620,7 +620,7 @@
     return null;
   }
   function resetTalk(f) {
-    Object.assign(f, { task: null, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, phone: null,
+    Object.assign(f, { task: null, district: null, crop: null, season: null, salt: null, soil_ec: null, card: null, place: null, phone: null, brackish: false, water_ec: null,
       phoneOk: false, consent: false, question: null, offered: null, returnTo: null, asked: null, chat: null, langSet: false, advice: null });
   }
   // The voice assistant: the farmer says what they need; it fills the details, asks out loud for anything missing,
@@ -673,6 +673,7 @@
         kids.push(h("div", { class: "lb-head" }, h("h2", { text: t("your_details") }), restart),
           h("div", { class: "vdetails" }, row("district", t("district"), where), row("crop", t("grows_now"), f.crop ? cropName(f.crop) : ""),
             row("season", t("season"), f.season ? t(f.season) : ""), row("salt", t("salt_q_short"), saltTxt),
+            f.brackish ? row("water", t("brackish_q"), t("salt_yes").split(",")[0] + (f.water_ec != null ? " · EC " + f.water_ec + " dS/m" : "")) : null,
             f.salt === "card" && f.soil_ec != null ? row("soil", t("soil_card_value"), "EC " + f.soil_ec + " dS/m") : null),
           f.card ? soilTable(f.card) : null, h("div", { class: "vb-acts" }, go, cardBtn, byHand));
       } else {
@@ -790,6 +791,8 @@
       for (const k of NEEDS) if (fl[k]) { f[k] = fl[k]; fresh.push(k); }
       if (fl.soil_ec != null) { f.soil_ec = fl.soil_ec; f.salt = "card"; fresh.push("salt"); }
       if (fl.place_heard && (asked === "village" || !f.place)) { f.place = fl.place_heard; fresh.push("place"); }
+      if (fl.brackish) { f.brackish = true; fresh.push("water"); }
+      if (fl.water_ec != null) { f.water_ec = fl.water_ec; f.brackish = true; }
       if (fl.phone && asked !== "confirm_phone") { f.phone = fl.phone; f.phoneOk = false; fresh.push("phone"); }
       f.advice = null;
       await proceed(fl.place_heard && !fl.district ? fl.place_heard : null, note, sid);
@@ -948,6 +951,12 @@
       try { const r = await readCard(file); f.card = r.values; f.soil_ec = ec12Of(r.values); soil.value = f.soil_ec; f.advice = null; flash(soil); upNote.textContent = t("card_read") + " EC " + r.values.ec; }
       catch (e) { upNote.textContent = e.message; }
     }) }, icon("camera", "#1B6B34", 18), t("upload_card"));
+    const bw = h("input", { type: "checkbox", id: "f-brackish" }); bw.checked = !!f.brackish;
+    const wec = h("input", { id: "f-wec", type: "number", min: "0", max: "60", step: "0.1", inputmode: "decimal", value: f.water_ec ?? "", placeholder: "0.0" });
+    const wecWrap = h("div", { hidden: !f.brackish }, Lt("label", "water_ec_label", { for: "f-wec" }), wec);
+    bw.addEventListener("change", () => { f.brackish = bw.checked; wecWrap.hidden = !bw.checked; f.advice = null; });
+    wec.addEventListener("input", () => { f.water_ec = wec.value === "" ? null : Number(wec.value); f.advice = null; });
+    const brackishWrap = h("div", { class: "span2 stack", style: "gap:8px" }, h("label", { class: "check", for: "f-brackish" }, bw, Lt("span", "brackish_q")), wecWrap);
     const soilWrap = h("div", { class: "span2", hidden: f.salt !== "card" }, h("label", { for: "f-soil", text: t("soil_card_value") }),
       h("div", { class: "row" }, soil, upBtn), upNote);
     const SALT_OPTS = ["card", "yes", "no", "unsure"];
@@ -978,7 +987,7 @@
         h("div", null, h("label", { for: "f-season", text: t("season") }), sSel),
         h("div", { class: "span2" }, h("label", { text: t("grows_now") }), cropsBox),
         h("div", { class: "span2" }, h("label", { id: "salt-q", text: t("salt_q") }), saltBox),
-        soilWrap),
+        soilWrap, brackishWrap),
         formErr,
         h("div", { class: "rowacts" },
           h("button", { class: "btn btn-o", type: "button", onclick: () => { f.step = 1; route(); } }, t("back")),
@@ -1154,6 +1163,7 @@
     x.strokeStyle = "#9CCFAE"; x.lineWidth = 3; x.beginPath(); x.roundRect(M, boxTop, W - 2 * M, yy - boxTop + 6, 18); x.stroke();
     y = yy + 46;
     if (d.harvest) { x.fillStyle = "#0B2545"; font(26, 600); y = wrap(d.harvest, M, y, W - 2 * M, 34) + 8; }
+    if (d.fresh) { x.fillStyle = "#1E5B8C"; font(24, 600); y = wrap(d.fresh, M, y, W - 2 * M, 32) + 8; }
     // other options
     y += 14; x.fillStyle = "#0B2545"; font(30, 700); x.fillText(clean(d.T.other_options), M, y + 10); y += 30;
     for (const o of d.others) {
@@ -1188,6 +1198,7 @@
       bestHead: (ok ? t("other_choice") : t("best_crop")), bestName: cropName(best.id), bestLabel: best.label, bestLabelText: t(best.label),
       profit: range(p) + " " + t("per_acre"), better: p.better_than_now !== null ? t("better_than_now", { n: p.better_than_now }) : "",
       seed: seedTxt, buyer: buyerTxt,
+      fresh: res.freshwater ? t("fw_title") + ": " + res.freshwater.split.saved_pct + "% · " + res.freshwater.split.saved_lakh_l_acre + " " + t("fw_per_acre") + " (" + t("fw_split") + ")" : "",
       harvest: cur.yield && cur.yield.source === "model" ? t("model_forecast") + ": " + cur.yield.q_acre_no_salt.toFixed(1) + " " + t("q_acre") + " (" + t("normal_land") + "), " +
         (cur.yield.q_acre_no_salt * cur.yield_kept_pct / 100).toFixed(1) + " " + t("q_acre") + " (" + t("at_your_salt") + ")" : "",
       others: list.slice(1, 4).concat(list.slice(1, 4).some((c) => c.id === cur.id) ? [] : [cur]).slice(0, 4).map((c) => ({ name: cropName(c.id) + (c.is_current ? " (" + t("now") + ")" : ""), profit: range(c.profit_acre), label: c.label, labelText: t(c.label) })),
@@ -1198,7 +1209,7 @@
   async function adviceStep4(v) {
     const f = S.f;
     const holder = h("div", { class: "skel", role: "status", "aria-label": t("thinking") }); v.append(holder);
-    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}) } });
+    if (!f.advice) f.advice = await api("/api/advice", { method: "POST", body: { district_id: f.district, current_crop: f.crop, season: f.season, ...(useCard(f) ? { soil_ec: f.soil_ec, soil_test_type: "ec12" } : f.salt && f.salt !== "card" ? { salt_signs: f.salt } : {}), ...(f.brackish ? { brackish: true } : {}), ...(f.brackish && f.water_ec != null ? { water_ec: f.water_ec } : {}) } });
     const res = f.advice; holder.remove();
     const list = res.crops.filter((c) => c.in_season && !c.is_current && ["SAFE", "OKAY", "RISKY"].includes(c.label));
     const best = list[0]; const cur = res.crops.find((c) => c.is_current);
@@ -1247,7 +1258,8 @@
         h("dt", { text: t("crop_at_salt") }), h("dd", { class: "salt-hit" + (cur.yield_kept_pct < 70 ? " bad" : "") }, h("b", { text: cropName(cur.id) + ": " }), h("span", { class: "num", text: cur.yield_kept_pct + "% " }), t("of_normal_harvest")),
         h("dt", { text: t("based_on") }), h("dd", { text: basisText(sal.basis) }),
         h("dt", { text: t("how_sure") }), h("dd", null, h("span", { class: "conf " + confCap, text: confCap })),
-        res.district.cause && sal.basis !== "no" ? [h("dt", { text: t("why_salty") }), causeDd] : []),
+        res.district.cause && sal.basis !== "no" ? [h("dt", { text: t("why_salty") }), causeDd] : [],
+        res.cyclone ? [Lt("dt", "cyclone_prone"), h("dd", { text: res.cyclone.category + " · IMD" })] : []),
       fromTest ? null : h("div", null, h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => { f.step = 2; f.salt = "card"; f.advice = null; route(); setTimeout(() => { const el = $("#f-soil"); if (el) el.focus(); }, 50); } }, t("add_soil_test")))));
 
     const ym = res.yield_model || {}, cy = cur.yield || {};
@@ -1282,6 +1294,15 @@
     });
     const sliderVal = h("output", { class: "num", for: "salt-try", text: sal.ece.toFixed(1) + " dS/m" });
     const slider = h("input", { id: "salt-try", type: "range", min: "0", max: "20", step: "0.5", value: String(Math.min(20, Math.round(sal.ece * 2) / 2)) });
+    // Blue-Green ladder: FAO/USDA classes grouped into three action zones (under 4, 4 to 8, 8 and above dS/m).
+    const ZONES3 = [["green", "0–4"], ["salt_smart", "4–8"], ["blue_green", "8+"]];
+    const zoneOf = (e) => (e < 4 ? "green" : e < 8 ? "salt_smart" : "blue_green");
+    const ladder = h("div", { class: "ladder", role: "list" }, ZONES3.map(([z, range]) => h("div", { class: "lz lz-" + z, role: "listitem", "data-z": z },
+      Lt("b", "zone_" + z), h("span", { class: "num", text: range + " dS/m" }))));
+    const zoneLine = h("p", { class: "zone-line", "aria-live": "polite" });
+    const setZone = (e) => { const z = zoneOf(e); ladder.querySelectorAll(".lz").forEach((el) => el.classList.toggle("on", el.dataset.z === z)); zoneLine.textContent = t("zone_" + z + "_line"); };
+    setZone(sal.ece);
+    slider.addEventListener("input", () => setZone(Number(slider.value)));
     slider.addEventListener("input", () => {
       const e = Number(slider.value);
       sliderVal.textContent = e.toFixed(1) + " dS/m · " + t("sal_c" + saltClass(e));
@@ -1295,9 +1316,28 @@
     });
     v.append(h("section", { class: "card", style: "margin-top:14px", "aria-labelledby": "vs-h" },
       h("h2", { id: "vs-h", text: t("crops_vs_salt") }),
+      ladder, zoneLine,
       h("div", { class: "salt-try" }, h("label", { for: "salt-try", text: t("try_salt") }), sliderVal, slider),
       h("ul", { class: "saltbars" }, rowEls.map((r) => r.li))));
 
+    const fw = res.freshwater;
+    if (fw && fw.split) {
+      const bestFw = fw.per_crop[best.id];
+      v.append(h("section", { class: "card fwcard", style: "margin-top:14px", "aria-labelledby": "fw-h" },
+        Lt("h2", "fw_title", { id: "fw-h" }),
+        h("div", { class: "fw-row" },
+          h("div", { class: "fw-big" }, h("span", { class: "num", text: fw.split.saved_pct + "%" }), Lt("small", "fw_less")),
+          h("div", { class: "fw-big" }, h("span", { class: "num", text: fw.split.saved_lakh_l_acre }), Lt("small", "fw_per_acre"))),
+        Lt("p", "fw_split", { class: "dn" }),
+        bestFw && best.id !== "rice" && bestFw.saved_mm !== 0 ? h("p", { class: "dn" }, h("b", { text: cropName(best.id) + ": " }), (bestFw.saved_mm >= 0 ? "−" : "+") + Math.abs(bestFw.saved_mm) + " mm · " + bestFw.saved_pct + "%") : null,
+        Lt("p", "fw_note", { class: "note" })));
+    }
+    if (res.pond_option) {
+      const facts = h("ul", { class: "pond-facts" }, res.pond_option.facts.map((x) => h("li", { text: x })));
+      translateList(res.pond_option.facts).then((tr) => facts.replaceChildren(...tr.map((x) => h("li", { text: x }))));
+      v.append(h("section", { class: "card pondcard", style: "margin-top:14px", "aria-labelledby": "pond-h" }, Lt("h2", "pond_title", { id: "pond-h" }), facts,
+        h("p", { class: "note", text: "ICAR-CIBA · NACA" }), h("div", null, Lt("a", "ask_about", { class: "btn btn-o btn-s", href: "#ask" }))));
+    }
     if (best.label === "RISKY" || (p.p50 !== null && p.p50 < 0)) v.append(h("div", { class: "disc", style: "margin-bottom:12px", role: "alert", text: t("all_risky") }));
     v.append(h("div", { class: "best", style: "margin-top:14px" },
       h("div", { class: "top", text: (ok ? t("other_choice") : t("best_crop")) + " · " + dName(d) }),
@@ -1736,6 +1776,7 @@
       h("div", null, h("label", { for: "d-ectype", text: "Test type" }), sel("d-ectype", [["ece", "Saturated paste (ECe)"], ["ec12", "Soil Health Card (1:2)"]], desk.soil_test_type, (x) => { desk.soil_test_type = x; run(); }))),
       h("div", { class: "form two" },
         h("div", null, h("label", { for: "d-ws", text: "Water source" }), sel("d-ws", [["", "District default"], ["canal", "Canal"], ["borewell", "Borewell"], ["rainfed", "Rain only"]], desk.water_source || "", (x) => { desk.water_source = x || null; run(); })),
+        h("label", { class: "check", for: "d-brackish" }, (() => { const c = h("input", { type: "checkbox", id: "d-brackish" }); c.checked = !!desk.brackish; c.addEventListener("change", () => { desk.brackish = c.checked; run(); }); return c; })(), h("span", { text: "Brackish or tidal creek water available" })),
         h("div", null, h("label", { for: "d-wec", text: "Water EC (dS/m)" }), (() => { const w = h("input", { id: "d-wec", type: "number", min: "0", max: "60", step: "0.1", value: desk.water_ec ?? "" }); w.addEventListener("change", () => { desk.water_ec = w.value === "" ? null : Number(w.value); run(); }); return w; })())));
 
     const seg = h("div", { class: "seg", role: "group", "aria-label": "Advising for" });
@@ -1793,6 +1834,27 @@
       if (cur && (cur.label === "RISKY" || cur.yield_kept_pct < 70) && top[0] && top[0].id !== cur.id) steps.push(["Farmers growing " + cur.name.toLowerCase() + " keep " + cur.yield_kept_pct + "% of the harvest at this salt. Discuss " + top[0].name + " with them.", "#inbox", "Questions"]);
       steps.push(["Publish a district notice so farmers hear the advice in their language.", "#tools", "Notices"]);
       const goTo = (id) => () => { const el = document.getElementById(id) || document.querySelector(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
+      const stressOut = h("div", { class: "stack" });
+      async function stress(preset) {
+        stressOut.replaceChildren(h("div", { class: "note", text: "Running 1,000 seasons before and after…" }));
+        try {
+          const body = { ...desk, preset }; delete body.preset_name; delete body.selected; delete body.preset_ui;
+          const r = await api("/api/desk/stress", { method: "POST", body: Object.assign(body, { preset }) });
+          const flips = r.rows.filter((x) => x.flipped).length;
+          stressOut.replaceChildren(
+            h("p", { class: "dn" }, h("b", { text: flips + " of " + r.rows.length + " crops change label. " }), preset === "cyclone" ? "Soil salt " + r.ece_before + " → " + r.ece_after + " dS/m." : preset === "price_crash" ? "All prices 25% lower." : "Season rain 30% lower."),
+            h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, ["Crop", "Before", "After", "Typical profit before", "After", "Harvest kept"].map((x, i) => h("th", { class: i > 2 ? "r" : null, text: x })))),
+              h("tbody", null, r.rows.map((x) => h("tr", { class: x.flipped ? "hl" : null }, h("td", null, h("b", { text: x.name })),
+                h("td", null, h("span", { class: "lbl " + x.before, text: x.before })), h("td", null, h("span", { class: "lbl " + x.after, text: x.after })),
+                h("td", { class: "r num", text: inr(x.p50_before) }), h("td", { class: "r num", text: inr(x.p50_after) }), h("td", { class: "r num", text: x.kept_before + "% → " + x.kept_after + "%" })))))),
+            h("div", { class: "note", text: "Same 1,000 simulated seasons before and after, so differences come from the shock only." }));
+        } catch (e) { stressOut.replaceChildren(h("div", { class: "err", text: e.message })); }
+      }
+      const stressPanel = h("section", { class: "panel" }, h("h3", null, h("span", { text: "Coastal stress test" }), res.cyclone ? h("span", { class: "badge st-requested", text: "Cyclone: " + res.cyclone.category }) : null),
+        h("div", { class: "in stack" }, h("div", { class: "row" },
+          h("button", { class: "btn btn-p btn-s", type: "button", onclick: () => stress("cyclone") }, "Cyclone salt surge (+2.5 dS/m)"),
+          h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => stress("price_crash") }, "Mandi price crash (−25%)"),
+          h("button", { class: "btn btn-o btn-s", type: "button", onclick: () => stress("weak_monsoon") }, "Weak monsoon (−30% rain)")), stressOut));
       dsum.replaceChildren(
         h("div", { class: "dsum-head" }, h("h2", { text: d.name + ", " + d.state }), h("span", { class: "note", text: (desk.season === "kharif" ? "Kharif" : "Rabi") + " · 1,000 simulated seasons per crop" })),
         h("div", { class: "dfacts" },
@@ -1806,7 +1868,9 @@
             top[0] ? insight("Best choice", top[0].name, inr(top[0].profit_acre.p10) + " to " + inr(top[0].profit_acre.p90) + " per acre" + (top[0].profit_acre.better_than_now !== null ? "; better than " + (cur ? cur.name.toLowerCase() : "now") + " in " + top[0].profit_acre.better_than_now + " of 10 seasons" : "")) : null,
             lowRisk ? insight("Lowest risk", lowRisk.name, "loses money in " + pct(lowRisk.profit_acre.loss_prob) + " of seasons") : null,
             protein && protein.nutrition.protein ? insight("Most protein", protein.name, "yearly protein need of " + protein.nutrition.protein + " people per acre") : null,
-            cur ? insight("Grown now", cur.name, cur.label + " · keeps " + cur.yield_kept_pct + "% at this salt") : null))),
+            cur ? insight("Grown now", cur.name, cur.label + " · keeps " + cur.yield_kept_pct + "% at this salt") : null,
+            res.freshwater ? insight("Freshwater saved (Blue-Green split)", res.freshwater.split.saved_pct + "% less than regular rice", res.freshwater.split.saved_mm + " mm, about " + res.freshwater.split.saved_lakh_l_acre + " lakh litres per acre per season; 70% salt-tolerant rice + 30% Salicornia on sea or brackish water (FAO Manual 3 crop water needs)") : null,
+            res.cyclone ? insight("Cyclone hazard", res.cyclone.category, "IMD study, listed as " + res.cyclone.listed_as) : null))),
         h("div", { class: "dsum-grid3" },
           h("section", { class: "panel" }, h("h3", { text: "Soil condition" }), h("div", { class: "in" }, saltMeter(sal.ece),
             h("p", { class: "dn", text: cls + ". " + (cur ? (sal.ece <= cur.salt_limit ? "Within the limit of " + cur.name.toLowerCase() + " (" + cur.salt_limit + " dS/m)." : "Above the limit of " + cur.name.toLowerCase() + " (" + cur.salt_limit + " dS/m).") : "") + " Source: " + sal.source + "." }))),
@@ -1815,7 +1879,8 @@
             h("button", { class: "btn btn-o", type: "button", onclick: goTo("what-if") }, "What-if simulator"),
             h("button", { class: "btn btn-o", type: "button", onclick: goTo("[data-mix]") }, "Crop mix check"),
             h("button", { class: "btn btn-o", type: "button", onclick: goTo("plan-panel") }, "Multi-year plan"),
-            h("button", { class: "btn btn-o", type: "button", onclick: goTo("desk-sat") }, "Satellite view")))));
+            h("button", { class: "btn btn-o", type: "button", onclick: goTo("desk-sat") }, "Satellite view")))),
+        stressPanel);
     }
     let deskMap = null, deskMarker = null;
     async function showSat() {
@@ -1911,13 +1976,29 @@
         } catch (e) { plan.replaceChildren(e.message); }
       }
       years.addEventListener("change", planRun);
+      const bgBox = h("div", { class: "stack" });
+      async function bgRun() {
+        try {
+          const body = { ...desk }; delete body.preset; delete body.selected;
+          const g = await api("/api/desk/bluegreen", { method: "POST", body });
+          if (!g.applies) { bgBox.replaceChildren(h("div", { class: "note", text: "The Blue-Green pond and bund plan applies when soil salt is 8 dS/m or more, or brackish water is available. This plot: " + g.ece + " dS/m." })); return; }
+          const money = (c) => (c.p50 === null ? "no market price data" : inr(c.p10) + " to " + inr(c.p90) + " per acre · " + c.label);
+          bgBox.replaceChildren(
+            h("ol", { class: "bg-steps" }, g.years.map((yr) => h("li", null, h("b", { text: "Year " + yr.year + ": " + yr.title }), h("p", { class: "dn", text: yr.text }),
+              h("ul", null, (yr.pond ? [h("li", { text: "Seaweed + shrimp pond: income not modelled; see ICAR-CIBA facts below." })] : []).concat(yr.crops.map((c) => h("li", null, h("b", { text: c.name + " (" + c.season + "): " }), money(c)))))))),
+            g.risk ? h("p", { class: "dn", text: "Risk check on the same seasons: salt-tolerant rice alone loses money in " + Math.round(g.risk.only_csr_loss * 100) + "% of years; followed by " + g.risk.second.toLowerCase() + " in rabi, " + Math.round(g.risk.both_loss * 100) + "% of years. Bad-year (1 in 10) result: " + inr(g.risk.only_csr_p10) + " vs " + inr(g.risk.both_p10) + "." }) : null,
+            h("ul", { class: "pond-facts" }, g.pond.facts.map((x) => h("li", { text: x }))),
+            h("div", { class: "note", text: g.salt_note + " Sources: ICAR-CIBA; NACA; engine figures at today's salt." }));
+        } catch (e) { bgBox.replaceChildren(h("div", { class: "err", text: e.message })); }
+      }
       detail.append(h("div", { class: "panel", "data-mix": "1" }, h("h3", { text: "Crop mix check" }), h("div", { class: "in stack" },
         h("div", { class: "form two" }, h("div", null, h("label", { for: "mix-a", text: "First crop" }), a), h("div", null, h("label", { for: "mix-b", text: "Second crop" }), b)),
         h("div", null, h("div", { class: "note", text: "Share of first crop" }), h("div", { class: "slider" }, share, shareOut)), out,
         h("div", { class: "note", text: "The same 1,000 seasons are used for each option, so the comparison is fair." }))));
       detail.append(h("div", { class: "panel", id: "plan-panel" }, h("h3", null, h("span", { text: "Multi-year crop plan" }), years), h("div", { class: "in stack" }, plan,
         h("div", { class: "note", text: "Soil salinity is kept at today's level. Year-to-year salt change is not modelled because the data is not strong enough." }))));
-      mix(); planRun();
+      detail.append(h("div", { class: "panel", id: "bg-plan" }, h("h3", { text: "Blue-Green transition: pond + bund, 3 years" }), h("div", { class: "in" }, bgBox)));
+      mix(); planRun(); bgRun();
     }
     await run();
   };
@@ -2569,8 +2650,17 @@
           h("div", null, h("b", { text: "Risk to plan for: " }), "Kappaphycus prices rose from about ₹4 to ₹35 per kg, then ice-ice disease in 2013 to 2014 wiped out most crops and farmer numbers fell from about 2,000 to 200 to 300. Groups should start small, insure, and secure more than one buyer."),
           h("div", null, h("b", { text: "Salicornia. " }), "CSIR-CSMCRI reports about 41 t fresh biomass per hectare on saline land, but there is no public market price; sell only through a contract buyer.")))),
       h("div", { class: "note", style: "margin-top:10px", text: "People fed per acre per year, using ICMR-NIN 2020 daily needs: protein 0.83 g per kg body weight (60 kg adult), iron 19 mg, zinc 17 mg. Nutrient values from IFCT 2017." }));
+    const cmpBox = h("div", { class: "panel" }, h("h3", { text: "Blue-Green advantage: regular rice alone vs 70% salt-tolerant rice + 30% Salicornia" }), h("div", { class: "in stack" }));
+    chart.before(cmpBox);
     async function load() {
       district = dSel.value; season = sSel.value;
+      const cmp = await api(`/api/nutrition/compare?district_id=${district}&season=${season}`);
+      const cell = (v) => (v === null ? "no data" : v + " people");
+      cmpBox.querySelector(".in").replaceChildren(
+        h("div", { class: "tbl" }, h("table", null, h("thead", null, h("tr", null, ["Need met per acre each year", "Regular rice alone", "Blue-Green mix"].map((x, i) => h("th", { class: i ? "r" : null, text: x })))),
+          h("tbody", null, cmp.rows.map((r) => h("tr", null, h("td", { text: r.nutrient[0].toUpperCase() + r.nutrient.slice(1) }), h("td", { class: "r num", text: cell(r.rice) }), h("td", { class: "r num" }, h("b", { text: cell(r.blue_green) }))))))),
+        h("p", { class: "dn" }, h("b", { text: "Marine and halophyte bonus. " }), cmp.bonus),
+        h("div", { class: "note", text: cmp.note + " Soil salt used: " + cmp.salt + " dS/m. Sources: ICMR-NIN IFCT 2017 and RDA 2020; Salicornia protein; Indian seaweed iodine review." }));
       const rows = await api(`/api/nutrition/view?district_id=${district}&season=${season}`);
       chart.replaceChildren(nutriChart(rows));
       table.replaceChildren(h("table", null, h("thead", null, h("tr", null, ["Crop", "Label", "Protein for", "Iron for", "Zinc for", "Energy for", "Typical profit/acre"].map((x) => h("th", { text: x })))),

@@ -40,6 +40,7 @@ class LandRequest(BaseModel):
     soil_ec: Optional[float] = Field(None, ge=0, le=80)
     soil_test_type: Literal["ece", "ec12"] = "ece"
     salt_signs: Optional[Literal["yes", "no", "unsure"]] = None
+    brackish: bool = False
     water_source: Optional[Literal["canal", "borewell", "rainfed"]] = None
     water_ec: Optional[float] = Field(None, ge=0, le=60)
 
@@ -285,3 +286,7 @@ class FormFillRequest(BaseModel):
     @classmethod
     def ok(cls, v):
         return clean_text(v)
+
+
+class StressRequest(DeskRequest):
+    preset: Literal["cyclone", "price_crash", "weak_monsoon"]
