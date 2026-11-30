@@ -1,7 +1,7 @@
 """Screenshots of the live portal for design review (headless Chrome)."""
 import sys, time
 from playwright.sync_api import sync_playwright
-U = "https://saltsense-advisory.azurewebsites.net"
+U = "https://lavan-mitra.azurewebsites.net"
 OUT = sys.argv[1]
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)

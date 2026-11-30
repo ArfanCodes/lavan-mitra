@@ -3,7 +3,7 @@ import json, math, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import httpx
 
-U = sys.argv[1] if len(sys.argv) > 1 else "https://saltsense-advisory.azurewebsites.net"
+U = sys.argv[1] if len(sys.argv) > 1 else "https://lavan-mitra.azurewebsites.net"
 def tile(lat, lon, z):
     n = 1 << z; r = math.radians(lat)
     return int((lon + 180) / 360 * n), int((1 - math.asinh(math.tan(r)) / math.pi) / 2 * n)

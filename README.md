@@ -4,7 +4,7 @@ Crop advice for salt-affected land. For a district, Lavan Mitra ranks salt-toler
 says how sure it is, and answers by voice in Telugu, Tamil, Bengali, Gujarati, Hindi or English.
 Built by Team RogueDevs (MJCET) for DATANYX'26, Problem 1802. Not a Government of India website.
 
-Live: https://saltsense-advisory.azurewebsites.net
+Live: https://lavan-mitra.azurewebsites.net
 
 ## What it evaluates
 Soil salinity, climate, water availability, crop adaptability, market demand, economic returns, nutrition, and uncertainty.

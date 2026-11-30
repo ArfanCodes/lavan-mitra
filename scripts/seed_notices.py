@@ -2,7 +2,7 @@
 import json, sys
 import httpx
 
-U = sys.argv[1] if len(sys.argv) > 1 else "https://saltsense-advisory.azurewebsites.net"
+U = sys.argv[1] if len(sys.argv) > 1 else "https://lavan-mitra.azurewebsites.net"
 pw = dict(l.split("\t")[:2] for l in open("DEMO_ACCOUNTS.local.txt", encoding="utf-8").read().splitlines()[4:] if "\t" in l)
 districts = json.load(open("data/districts.json", encoding="utf-8"))["districts"]
 COMMON = [

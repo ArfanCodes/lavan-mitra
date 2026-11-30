@@ -1,6 +1,6 @@
 import sys
 from playwright.sync_api import sync_playwright
-U = "https://saltsense-advisory.azurewebsites.net"; OUT = sys.argv[1]; errs = []
+U = "https://lavan-mitra.azurewebsites.net"; OUT = sys.argv[1]; errs = []
 pw = dict(l.split("\t")[:2] for l in open("DEMO_ACCOUNTS.local.txt", encoding="utf-8").read().splitlines()[4:] if "\t" in l)
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)

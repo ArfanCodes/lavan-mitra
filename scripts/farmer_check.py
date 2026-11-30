@@ -1,6 +1,6 @@
 from playwright.sync_api import sync_playwright
 import sys
-U = sys.argv[1] if len(sys.argv) > 1 else "https://saltsense-advisory.azurewebsites.net"; errs = []
+U = sys.argv[1] if len(sys.argv) > 1 else "https://lavan-mitra.azurewebsites.net"; errs = []
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)
     ctx = b.new_context(viewport={"width": 390, "height": 844}, geolocation={"latitude": 17.70, "longitude": 83.25}, permissions=["geolocation"])
